@@ -1,0 +1,71 @@
+- name: Download Debian SHA256SUMS
+  ansible.builtin.get_url:
+    url: "{{ debian_base_path }}/SHA256SUMS"
+    dest: "{{ http_content_dir }}/files/data/os/DEBIAN_SHA256SUMS"
+    mode: 0644
+  register: debian_sha256sums
+
+- name: Read SHA256SUMS file
+  slurp:
+    src: "{{ debian_sha256sums.dest }}"
+  register: sha256sum_file_content
+
+# - name: Debug decoded SHA256SUMS lines
+#   debug:
+#     msg: "{{ sha256sum_file_content.content | b64decode | split('\n') 
+#             | select('match', '^[a-f0-9]{64}  \\./.+$')
+#             | map('regex_replace', '^([a-f0-9]{64})  \\./(.+)$', '\\2|\\1')
+#             | map('split', '|')
+#             }}"
+
+
+- name: Extract valid checksum lines
+  set_fact:
+    sha256_lines: "{{
+        sha256sum_file_content.content
+        | b64decode
+        | split('\n')
+        | select('match', '^[a-f0-9]{64}  \\./.+$')
+        | map('regex_replace', '^([a-f0-9]{64})  \\./(.+)$', '\\2|\\1')
+        | map('split', '|')
+        | list
+      }}"
+    
+  delegate_to: localhost
+
+
+- name: Build checksum map dictionary (filename → checksum)
+  set_fact:
+    checksum_map: "{{ dict(hostvars['localhost'].sha256_lines) }}"
+  delegate_to: localhost
+
+
+
+- name: Download grubx64 image
+  ansible.builtin.get_url:
+    url: "{{ debian_base_path }}/{{ debian_netboot_path }}/grubx64.efi"
+    dest: "{{ http_content_dir }}/files/data/os/grubx64.efi" 
+    checksum: "sha256:{{ hostvars['localhost'].checksum_map[debian_netboot_path ~ '/grubx64.efi'] }}"
+    mode: 0744
+
+- name: Download linux kernel file
+  ansible.builtin.get_url:
+    url: "{{ debian_base_path }}/{{ debian_netboot_path }}/linux"
+    dest: "{{ http_content_dir }}/files/data/os/linux" 
+    checksum: "sha256:{{ hostvars['localhost'].checksum_map[debian_netboot_path ~ '/linux'] }}"
+    mode: 0644
+
+- name: Download initrd.gz
+  ansible.builtin.get_url:
+    url: "{{ debian_base_path }}/{{ debian_netboot_path }}/initrd.gz"
+    dest: "{{ http_content_dir }}/files/data/os/initrd.gz" 
+    checksum: "sha256:{{ hostvars['localhost'].checksum_map[debian_netboot_path ~ '/initrd.gz'] }}"
+    mode: 0644
+
+- name: Generate preseed config for each machine
+  ansible.builtin.template:
+    src: preseed.cfg.j2
+    dest: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] }}.cfg"
+    mode: 0644
+  loop: "{{ groups[target_group] }}"
+

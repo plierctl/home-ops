@@ -1,0 +1,29 @@
+- name: Install xorriso
+  ansible.builtin.package:
+    name: xorriso
+    state: present
+
+- name: Download boot image
+  ansible.builtin.get_url:
+    url: "{{ iso_url }}"
+    dest: "{{ http_content_dir }}/files/data/iso/{{ iso_url | basename }}"
+    checksum: "{{ iso_checksum }}"
+    mode: 0644
+  register: iso
+
+- name: Extract boot image
+  ansible.builtin.command:
+    cmd: "xorriso -osirrox on -indev {{ iso.dest }} -extract / {{ http_content_dir }}/files/data/os"
+    creates: "{{ http_content_dir }}/files/data/os/.treeinfo"
+
+- name: Change read permissions on ./data/os/EFI/BOOT/grubx64.efi
+  ansible.builtin.file:
+    path: "{{ http_content_dir }}/files/data/os/EFI/BOOT/grubx64.efi"
+    mode: 0744
+
+- name: Generate kickstart .ks init config for each machine
+  ansible.builtin.template:
+    src: kickstart.ks.j2
+    dest: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] }}.ks"
+    mode: 0644
+  loop: "{{ groups[target_group] }}"

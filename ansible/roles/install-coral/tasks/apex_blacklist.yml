@@ -1,0 +1,9 @@
+---
+- name: Create blacklist file
+  copy:
+    dest: "/etc/modprobe.d/blacklist-apex.conf"
+    content: |
+      blacklist gasket
+      blacklist apex
+  notify: reboot
+    

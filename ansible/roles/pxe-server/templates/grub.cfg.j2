@@ -1,0 +1,21 @@
+set timeout=1
+
+{% if metal_os == 'rhel' %}
+menuentry '{{ iso_url | basename | splitext | first }} (PXE)' {
+    linux vmlinuz \
+        ip=dhcp \
+        inst.ks=http://{{ pxe_server_ip }}/init-config/${net_default_mac}.ks
+    initrd initrd.img
+}
+{% elif metal_os == 'debian' %}
+menuentry 'debian (PXE)' {
+    linux debian-installer/amd64/linux \
+        auto=true \
+        priority=critical \
+        interface=auto \
+        netcfg/disable_autoconfig=false \
+        ipv6.disable=1 \
+        preseed/url=http://{{ pxe_server_ip }}/init-config/${net_default_mac}.cfg
+    initrd debian-installer/amd64/initrd.gz
+}
+{% endif %}

@@ -1,0 +1,52 @@
+---
+- name: Provision bare metal hosts
+  hosts: testing
+  gather_facts: false
+  become: true
+  vars:
+    redeploy_metal: true
+    pxe_server_node: vl-runner0.lab.amlucid.com
+    pfsense_vlan_interface: ixl0.80
+
+  tasks:
+    - block:
+        - name: Gather facts from the delegated host
+          ansible.builtin.setup:
+          delegate_to: "{{ pxe_server_node }}"
+          delegate_facts: yes
+          run_once: true
+
+        - name: pxe_server start server
+          delegate_to: "{{ pxe_server_node }}"
+          delegate_facts: true
+          run_once: true
+          block:
+            - name: pxe_server start server
+              include_role:
+                name: pxe-server-live-os
+              vars:
+                pxe_start_server: true
+                pxe_server_ip: "{{ hostvars[pxe_server_node]['ansible_default_ipv4']['address'] }}"
+
+        - name: Wait for host to come up after PXE provisioning
+          delegate_to: localhost
+          become: false
+          wait_for:
+            host: "{{ ansible_host  }}"
+            port: 22
+            delay: 60
+            timeout: 900
+
+        - name: Gather facts from the delegated host
+          ansible.builtin.setup:
+
+        - name: Run dell-cctk role
+          block:
+            - name: Apply BIOS settings
+              include_role:
+                name: dell-cctk
+      always:
+        - name: Stop PXE role
+          ansible.builtin.include_role:
+            name: pxe-server-live-os
+            tasks_from: stop

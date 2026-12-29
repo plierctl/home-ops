@@ -1,0 +1,37 @@
+set timeout=1
+
+set default="unauthorized-mac"
+
+{% for item in groups[target_group] %}
+{% set host_mac = hostvars[item]['metal_mac'] | lower | replace('-', ':') %}
+{% set host_id = item | replace('.', '-') %}
+if [ "${net_default_mac}" = "{{ host_mac }}" ]; then
+    set default="ubuntu-live-{{ host_id }}"
+fi
+{% endfor %}
+
+{% for item in groups[target_group] %}
+{% set host_mac = hostvars[item]['metal_mac'] | lower | replace('-', ':') %}
+{% set host_gateway_ip = hostvars[item].host_gateway | default(host_gateway) %}
+{% set host_netmask = hostvars[item].host_netmask | default(pxe_netmask) %}
+{% set host_name = item.split('.')[0] %}
+{% set host_id = item | replace('.', '-') %}
+menuentry "Ubuntu Live Server - {{ item }}" --id "ubuntu-live-{{ host_id }}" {
+    linux /casper/vmlinuz \
+        ip={{ hostvars[item]['ansible_host'] }}::{{ host_gateway_ip }}:{{ host_netmask }}:{{ host_name }}::off \
+        url=http://{{ pxe_server_ip }}/{{ iso_url | basename }} \
+        root=/dev/ram0 \
+        ramdisk_size=1500000 \
+        autoinstall \
+        cloud-config-url=/dev/null \
+        ds=nocloud\;s=http://{{ pxe_server_ip }}/init-config/{{ host_mac }}/
+    initrd /casper/initrd
+}
+
+{% endfor %}
+
+menuentry "Unauthorized MAC - boot denied" --id "unauthorized-mac" {
+    echo "PXE boot denied for MAC: ${net_default_mac}"
+    echo "Host is not present in target_group inventory."
+    sleep 3600
+}

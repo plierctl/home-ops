@@ -1,0 +1,54 @@
+{% for namespace in ["flux-system", "external-secrets", "network"] %}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ namespace }}
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+{% endfor %}
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: infisical-auth-credentials
+  namespace: external-secrets
+stringData:
+  clientId: {{ ENV.K8S_INF_CLIENT_ID  }}
+  clientSecret: {{ ENV.K8S_INF_CLIENT_SECRET  }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloudflare-tunnel-id-secret
+  namespace: network
+stringData:
+  CLOUDFLARE_TUNNEL_ID:  {{ ENV.CLOUDFLARE_TUNNEL_ID }}
+
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: gitlab-amlucid-repo
+  namespace: flux-system
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: infisical
+  target:
+    name: gitlab-amlucid-repo-secret
+    template:
+      data:
+        url: https://gitlab.amlucid.com/taylor/homelab.git
+        {% raw %}
+        username: "{{ .username }}"
+        password: "{{ .password }}"
+        {% endraw %}
+  data:
+    - secretKey: username
+      remoteRef:
+        key: /kube/argocd/gitlab-amlucid-username
+    - secretKey: password
+      remoteRef:
+        key: /kube/argocd/gitlab-amlucid-password

@@ -1,0 +1,23 @@
+---
+- name: wake cluster
+  hosts: k8s_metal
+  gather_facts: false
+  become: true
+  vars:
+    pfsense_vlan_interface: ixl0.80
+
+  tasks:
+  - name: Use pfsense for cross vlan WOL to wake host if it's offline
+    delegate_to: pfsense.lab.amlucid.com
+    # run_once: true
+    become: true
+    ansible.builtin.shell: "wake {{ pfsense_vlan_interface }} {{ metal_mac }}"
+
+  - name: Wait for host to come up after PXE provisioning
+    delegate_to: localhost
+    become: false
+    wait_for:
+      host: "{{ ansible_host  }}"
+      port: 22
+      delay: 60
+      timeout: 900

@@ -1,0 +1,9 @@
+- name: Start pxe server
+  include_tasks: start.yml
+  when: pxe_start_server is true
+
+
+- name: Stop pxe server
+  include_tasks: stop.yml
+  when: pxe_start_server is false
+

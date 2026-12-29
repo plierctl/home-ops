@@ -1,0 +1,120 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app frigate
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    defaultPodOptions:
+      annotations:
+        k8s.v1.cni.cncf.io/networks: kube-system/multus-vlan40
+        reloader.stakater.com/auto: "true"
+      enableServiceLinks: false
+    controllers:
+      main:
+        annotations:
+          # container.apparmor.security.beta.kubernetes.io/frigate: unconfined
+          descheduler.alpha.kubernetes.io/prefer-no-eviction: ""
+        containers:
+          frigate:
+            image:
+              repository: ghcr.io/blakeblackshear/frigate
+              tag: 0.18.4@sha256:8fb6d291e58e6ace8bf597a88090b54a4227f01f52573f3c7aec421e3de9821b
+            env:
+              FRIGATE_RTSP_USER: frigate
+              FRIGATE_DOORBELL_IP: 10.0.40.100
+            envFrom:
+              - secret: frigate-secret
+            probes:
+              liveness: &probes
+                enabled: false
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/version
+                    port: 5000
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *probes
+            resources:
+              requests:
+                cpu: 100m
+                memory: 2Gi
+              limits:
+                memory: 10Gi
+                gpu.intel.com/i915: 1
+                devic.es/coral: 1
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                add: ['CAP_PERFMON', 'SYS_ADMIN'] #for gpu metrics
+              seccompProfile:
+                type: RuntimeDefault
+    service:
+      app:
+        type: ClusterIP
+        ports:
+          http:
+            port: &port 8971
+      frigate-raw:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.80.25
+        ports:
+          http:
+            port: 8971
+            protocol: HTTP
+          rtsp:
+            port: 8554
+            protocol: TCP
+          webrtc:
+            port: 8555
+            protocol: TCP
+          webrtc-udp:
+            port: 8555
+            protocol: UDP
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.amlucid.com"
+        annotations:
+          gethomepage.dev/description: ""
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "{{ .Release.Namespace }}"
+          gethomepage.dev/name: "{{ .Release.Name }}"
+          gethomepage.dev/icon: "{{ .Release.Name }}.svg"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
+    persistence:
+      config:
+        type: persistentVolumeClaim
+        existingClaim: "{{ .Release.Name }}"
+      configyaml:
+        type: configMap
+        name: frigate-config
+        globalMounts:
+          - path: /config/config.yaml
+            subPath: config.yaml
+      tmpfs:
+        type: emptyDir
+        medium: Memory
+        globalMounts:
+          - path: /tmp
+          - path: /dev/shm
+      media:
+        type: nfs
+        server: 10.0.80.15
+        path: /mnt/rusty/nvr/frigate

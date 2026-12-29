@@ -1,0 +1,34 @@
+---
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationDestination
+metadata:
+  name: {{ ENV.APP }}-manual
+  namespace: {{ ENV.NS }}
+spec:
+  trigger:
+    manual: restore-once
+  kopia:
+    cacheCapacity: {{ ENV.CACHE_CAPACITY | default("5Gi") }}
+    cacheStorageClassName: openebs-hostpath
+    cacheAccessModes: ["ReadWriteOnce"]
+    previous: {{ ENV.PREVIOUS }}
+    restoreAsOf: {{ ENV.RESTORE_AS_OF }}
+    copyMethod: Direct
+    enableFileDeletion: true
+    moverSecurityContext:
+      runAsUser: {{ ENV.PUID }}
+      runAsGroup: {{ ENV.PGID }}
+      fsGroup: {{ ENV.PUID }}
+    moverVolumes:
+      - mountPath: repository
+        volumeSource:
+          nfs:
+            path: /mnt/rusty/k8s/volsync-kopia
+            server: 10.0.80.15
+    repository: {{ ENV.APP }}-volsync-secret
+    destinationPVC: {{ ENV.CLAIM }}
+    sourceIdentity:
+      sourceName: {{ ENV.APP }}
+      sourceNamespace: {{ ENV.PREVIOUS_NS }}
+    storageClassName: longhorn-cache
+    volumeSnapshotClassName: longhorn-snapshot

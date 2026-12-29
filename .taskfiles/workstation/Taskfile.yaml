@@ -1,0 +1,21 @@
+---
+version: '3'
+
+
+tasks:
+
+  nix:
+    desc: Set up nixpkgs
+    cmds:
+      - nix-shell '{{.ROOT_DIR}}/deps.nix'
+    preconditions:
+      - which nix-shell 
+
+  krew:
+    desc: Set up Krew tools
+    deps: [nix]
+    cmds:
+      - kubectl krew install cert-manager cnpg browse-pvc node-shell  view-secret
+    preconditions:
+      - kubectl krew version
+      - which kubectl

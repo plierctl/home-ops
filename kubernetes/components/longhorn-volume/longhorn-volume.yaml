@@ -1,0 +1,13 @@
+apiVersion: longhorn.io/v1beta2
+kind: Volume
+metadata:
+  name: ${APP}-vol
+  namespace: longhorn-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  size: ${LONGHORN_VOL_SIZE:=1Gi}
+  accessMode: rwo
+  frontend: blockdev
+  backupTargetName: ${LONGHORN_VOL_BACKUP_TARGET:=default}
+  dataEngine: v1

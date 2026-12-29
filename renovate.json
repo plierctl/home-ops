@@ -1,0 +1,234 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "docker:enableMajor",
+    //"git>https://gitlab.amlucid.com/taylor/homelab//.renovate/grafanaDashboards.json5"
+    ":rebaseStalePrs",
+    ":automergeBranch",
+    ":disableRateLimiting",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    ":timezone(America/Chicago)"
+  ],
+  "dependencyDashboardTitle": "Renovate Dashboard 🤖",
+  // "automerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "auto",
+  "requiredStatusChecks": null,
+  "ignoreTests": true,
+  "rebaseWhen": "auto",
+  // "requireApproval": false,
+  // "platformAutomerge": true,
+  "gitLabIgnoreApprovals": true,
+
+  "customManagers": [
+    {
+      "customType": "regex",
+      "fileMatch": [
+        "\\.tf$",
+        "\\.tftpl$",
+        "\\.yaml$",
+        "\\.yml$",
+        "\\.sh$",
+        "\\.tfvars"
+      ],
+      "matchStrings": [
+        "(?<currentValue>[\\w+\\.\\-]*)['\",;]*\\s*#\\s?renovate: (?<datasource>\\S+)=(?<depName>\\S+)\\s?(registry=(?<registryUrl>\\S+))?\\s?(versioning=(?<versioning>\\S+))?"
+      ]
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["kubernetes/apps/cattle-system/system-upgrade-controller/app/kustomization.yaml"],
+      "matchStrings": [
+        "https:\\/\\/github\\.com\\/rancher\\/system-upgrade-controller\\/releases\\/download\\/(?<currentValue>[^\\s]*)\\/crd\\.yaml"
+      ],
+      "depNameTemplate": "rancher/system-upgrade-controller",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Process OCI dependencies",
+      "managerFilePatterns": [
+        "/\\.yaml(?:\\.j2)?$/"
+      ],
+      "matchStrings": [
+        "oci://(?<depName>[^:]+):(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "Process Grafana dashboards",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/grafanadashboard\\.yaml(?:\\.j2)?$/"
+      ],
+      "matchStrings": [
+        "dashboards\\/(?<depName>\\d+)\\/revisions\\/(?<currentValue>\\d+)\\/download"
+      ],
+      "datasourceTemplate": "custom.grafana-dashboards",
+      "versioningTemplate": "regex:^(?<major>\\d+)$",
+      "autoReplaceStringTemplate": "dashboards/{{depName}}/revisions/{{newValue}}/download"
+    }
+
+  ],
+  "kubernetes": {
+    "managerFilePatterns": ["^kubernetes/.*\\.ya?ml$"]
+  },
+  "flux": {
+    "managerFilePatterns": ["/\\.yaml(?:\\.j2)?$/"]
+  },
+  "helm-values": {
+     "managerFilePatterns": ["^kube/.*\\.ya?ml$",
+      "^kubernetes/.*\\.ya?ml$"]
+  },
+  // "packageRules": [
+  //   {
+  //     "groupName": "Media containers",
+  //     "matchPackageNames": [
+  //       "ghcr.io/jellyfin/**",
+  //       "lscr.io/linuxserver/plex",
+  //       "ghcr.io/home-operations/**arr**",
+  //       "ghcr.io/navidrome/navidrome"
+  //     ]
+  //   }
+  // ]
+
+
+  "packageRules": [
+    {
+      "groupName": "kube-prometheus-stack",
+      "matchPackageNames": [
+        "/kube-prometheus-stack/"
+      ]
+    },
+    {
+      "groupName": "Intel Device Plugins",
+      "matchPackageNames": [
+        "/intel-device-plugins/"
+      ]
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "labels": ["type/major"]
+    },
+    {
+      "matchUpdateTypes": ["minor"],
+      "labels": ["type/minor"]
+    },
+    {
+      "matchUpdateTypes": ["patch"],
+      "labels": ["type/patch"]
+    },
+    {
+      "matchUpdateTypes": ["digest"],
+      "labels": ["type/digest"]
+    },
+    {
+      "matchDatasources": ["docker"],
+      "addLabels": ["renovate/container"]
+    },
+    {
+      "matchDatasources": ["helm"],
+      "addLabels": ["renovate/helm"]
+    },
+    {
+      "description": "Auto-merge trusted container digests",
+      "matchDatasources": ["docker"],
+      "automerge": true,
+      "automergeType": "pr",
+      "matchUpdateTypes": ["digest"],
+      "matchPackageNames": ["/home-operations/"],
+      "ignoreTests": false
+    },
+    {
+      "description": "Auto-merge OCI Charts",
+      "matchDatasources": ["docker"],
+      "automerge": true,
+      "automergeType": "pr",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["/kube-prometheus-stack/"],
+      "ignoreTests": false
+    },
+    {
+      "description": "Auto-merge GitHub Releases",
+      "matchDatasources": ["github-releases"],
+      "automerge": true,
+      "automergeType": "branch",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": [
+        "/external-dns/",
+        "/gateway-api/",
+        "/prometheus-operator/"
+      ],
+      "ignoreTests": true
+    },
+    {
+      "description": "Keep postgres-init on PostgreSQL 18",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/home-operations/postgres-init"],
+      "allowedVersions": "/^18$/"
+    },
+
+    //semanticCommits
+    {
+      "matchUpdateTypes": ["major"],
+      "semanticCommitType": "feat",
+      "commitMessagePrefix": "{{semanticCommitType}}({{semanticCommitScope}})!:",
+      "commitMessageExtra": "( {{currentVersion}} ➔ {{newVersion}} )"
+    },
+    {
+      "matchUpdateTypes": ["minor"],
+      "semanticCommitType": "feat",
+      "commitMessageExtra": "( {{currentVersion}} ➔ {{newVersion}} )"
+    },
+    {
+      "matchUpdateTypes": ["patch"],
+      "semanticCommitType": "fix",
+      "commitMessageExtra": "( {{currentVersion}} ➔ {{newVersion}} )"
+    },
+    {
+      "matchUpdateTypes": ["digest"],
+      "semanticCommitType": "chore",
+      "commitMessageExtra": "( {{currentDigestShort}} ➔ {{newDigestShort}} )"
+    },
+    {
+      "matchDatasources": ["docker"],
+      "semanticCommitScope": "container",
+      "commitMessageTopic": "image {{depName}}"
+    },
+    {
+      "matchDatasources": ["helm"],
+      "semanticCommitScope": "helm",
+      "commitMessageTopic": "chart {{depName}}"
+    },
+    {
+      "matchDatasources": ["github-releases"],
+      "semanticCommitScope": "github-release",
+      "commitMessageTopic": "release {{depName}}"
+    },
+    //grafana
+    {
+      "addLabels": ["renovate/grafana-dashboard"],
+      "automerge": true,
+      "automergeType": "branch",
+      "commitMessageExtra": "({{currentVersion}} ➔ {{newVersion}})",
+      "commitMessageTopic": "dashboard {{sourceDirectory}}",
+      "ignoreTests": true,
+      "matchDatasources": ["custom.grafana-dashboards"],
+      "matchUpdateTypes": ["major"],
+      "semanticCommitScope": "grafana-dashboards",
+      "semanticCommitType": "chore"
+    }
+  ],
+  "customDatasources": {
+    "grafana-dashboards": {
+      "defaultRegistryUrlTemplate": "https://grafana.com/api/dashboards/{{packageName}}",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\":[{\"version\": $string(revision)}], \"sourceDirectory\": name}"
+      ]
+    }
+  }
+}

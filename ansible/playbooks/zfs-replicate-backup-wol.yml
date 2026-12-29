@@ -1,0 +1,73 @@
+---
+- name: Backup to truenas02 via midctl
+  hosts: truenas02.lab.amlucid.com
+  gather_facts: false
+  become: true
+  vars:
+    primary_truenas_host: truenas.lab.amlucid.com
+    pfsense_vlan_interface: ixl0.5
+    truenas02_host_mac: 0c:c4:7a:92:d4:fe
+
+  tasks:
+  - name: Check if truenas02 is online via SSH
+    delegate_to: localhost
+    become: false
+    ansible.builtin.wait_for:
+      host: "{{ hostvars[inventory_hostname].ansible_host | default(inventory_hostname) }}"
+      port: 22
+      timeout: 5
+    ignore_errors: true
+    changed_when: false
+    register: online_check
+
+
+  - name: Use pfsense for cross vlan WOL to wake host
+    delegate_to: pfsense.lab.amlucid.com
+    run_once: true
+    become: true
+    ansible.builtin.shell: "wake {{ pfsense_vlan_interface }} {{ truenas02_host_mac }}"
+    when: online_check is failed
+
+  - name: Wait for host to come up after WOL
+    delegate_to: localhost
+    become: false
+    ansible.builtin.wait_for:
+      host: "{{ hostvars[inventory_hostname].ansible_host | default(inventory_hostname) }}"
+      port: 22
+    when: online_check is failed
+
+  - name: Check if truenas02 is ready via midctl system.ready
+    ansible.builtin.command: midclt call system.ready
+    register: truenas02_status
+    changed_when: false
+    failed_when: >-
+      truenas02_status.rc != 0
+      or (truenas02_status.stdout | trim | lower) != 'true'
+
+  - name: Start replication job from truenas to truenas02
+    delegate_to: "{{ primary_truenas_host }}"
+    ansible.builtin.command: midclt call replication.run 1
+    register: replication_job
+
+  - name: Wait for replication to complete
+    delegate_to: "{{ primary_truenas_host }}"
+    ansible.builtin.command: midclt call replication.get_instance 1
+    register: replication_status
+    changed_when: false
+    failed_when: >-
+      (replication_status.stdout | from_json).state.state in ['FAILED', 'ABORTED']
+    until: >-
+      (replication_status.stdout | from_json).state.state == 'FINISHED'
+    retries: 60
+    delay: 60
+
+  - name: Shut down truenas02 after replication
+    ansible.builtin.command:
+      argv:
+        - midclt
+        - call
+        - system.shutdown
+        - "replication complete"
+        - '{"delay": 5}'
+    when: (replication_status.stdout | from_json).state.state == 'FINISHED'
+    changed_when: true

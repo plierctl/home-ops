@@ -1,0 +1,40 @@
+---
+- name: Provision bare metal hosts
+  hosts:  k8s_metal
+  gather_facts: false
+  become: true
+  vars:
+    redeploy_metal: false
+    target_group: k8s_metal
+    pxe_server_node: vl-runner0.lab.amlucid.com
+    pfsense_vlan_interface: ixl0.80
+
+  tasks:
+  - name: Gather facts from the delegated host
+    ansible.builtin.setup:
+    delegate_to: "{{ pxe_server_node }}"
+    delegate_facts: yes
+    run_once: true
+
+  - name: pxe_server start server
+    delegate_to: "{{ pxe_server_node }}"
+    delegate_facts: true
+    run_once: true
+    block:
+      - name: pxe_server start server
+        include_role:
+          name: pxe-server
+        vars:
+          pxe_start_server: true
+          pxe_server_ip: "{{ hostvars[pxe_server_node]['ansible_default_ipv4']['address'] }}"
+
+  # - name: pxe_server strop server
+  #   delegate_to: "{{ pxe_server_node }}"
+  #   delegate_facts: true
+  #   run_once: true
+  #   block:
+  #     - name: pxe_server start server
+  #       include_role:
+  #         name: pxe_server
+  #       vars:
+  #         pxe_start_server: false #

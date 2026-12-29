@@ -1,0 +1,12 @@
+---
+- name: Apply apt updates
+  hosts:  k8s_metal
+  gather_facts: false
+  become: true
+
+  tasks:
+  - name: Apply apt updates
+    ansible.builtin.apt:
+      update_cache: yes
+      name: "*"
+      state: latest

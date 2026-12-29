@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+      name: homepage
+      labels:
+            app.kubernetes.io/name: homepage
+data:
+      kubernetes.yaml: |
+            mode: cluster
+            gateway: true
+            ingress: false
+            traefik: false
+      settings.yaml: |
+            layout:
+              infra:
+                style: row
+                columns: 3
+              storage:
+                style: row
+                columns: 3
+              media:
+                style: row
+                columns: 3
+              arr:
+                style: row
+                columns: 4
+      services.yaml: |
+            - infra:
+              - Speedtest:
+                  icon: ookla-speedtest
+                  href: https://www.speedtest.net/
+                  widget:
+                    type: prometheusmetric
+                    url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090
+                    refreshInterval: 10000  # refresh every 10 seconds
+                    metrics:
+                    - label: Download Speed
+                      query: last_over_time(speedtest_download_bits_per_second{instance="speedtest-exporter", job="speedtest-exporter"}[1h]) * 0.000001
+                      format:
+                        type: byterate
+                        options:
+                          maximumFractionDigits: 2
+                    - label: Upload Speed
+                      query: last_over_time(speedtest_upload_bits_per_second{instance="speedtest-exporter", job="speedtest-exporter"}[1h]) * 0.000001
+                      format:
+                        type: byterate
+                        options:
+                          maximumFractionDigits: 2
+
+              - pfSense:
+                  icon: pfsense
+                  href: https://PfSense.lab.amlucid.com
+                  ping: https://PfSense.lab.amlucid.com
+              - Eaton PDU:
+                  icon: mdi-power-plug
+                  href: https://pdu.lab.amlucid.com
+                  ping: https://pdu.lab.amlucid.com
+              - Home Assistant:
+                  icon: home-assistant
+                  href: https://homeassistant.lab.amlucid.com
+                  ping: https://homeassistant.lab.amlucid.com
+              - proxmox:
+                  icon: proxmox
+                  href: https://hv-pve0.lab.amlucid.com:8006
+                  ping: https://hv-pve0.lab.amlucid.com:8006
+            - storage:
+              - TrueNAS:
+                  icon: truenas-scale
+                  href: https://truenas.lab.amlucid.com
+                  ping: https://truenas.lab.amlucid.com
+              - TrueNAS02:
+                  icon: truenas-scale
+                  href: https://truenas02.lab.amlucid.com
+                  ping: https://truenas02.lab.amlucid.com
+
+      custom.css: ""
+      custom.js: ""
+      bookmarks.yaml: |
+            - Developer:
+                - Github:
+                    - abbr: GH
+                      href: https://github.com/
+      widgets.yaml: |
+            - kubernetes:
+                cluster:
+                  show: true
+                  cpu: true
+                  memory: true
+                  showLabel: true
+                  label: "cluster"
+                nodes:
+                  show: true
+                  cpu: true
+                  memory: true
+                  showLabel: true
+            - resources:
+                backend: resources
+                expanded: true
+                cpu: true
+                memory: true
+                network: default
+            - search:
+                provider: duckduckgo
+                target: _blank
+      docker.yaml: ""
+      proxmox.yaml: ""

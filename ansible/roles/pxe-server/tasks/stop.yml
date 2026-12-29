@@ -1,0 +1,22 @@
+- name: Stop the ephemeral PXE server if running
+  community.docker.docker_compose_v2:
+    project_src: "{{ http_content_dir }}/files"
+    state: absent
+    build: always
+
+
+# - name: Cleanup structure on remote host
+#   ansible.builtin.copy:
+#     src: "{{ role_path }}/files"
+#     dest: "{{ http_content_dir }}"
+#     state: absent
+
+
+
+
+
+
+
+
+
+

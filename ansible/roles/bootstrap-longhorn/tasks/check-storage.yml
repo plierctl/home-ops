@@ -1,0 +1,59 @@
+- name: Check if longhorn disk exists
+  ansible.builtin.stat:
+    path: "{{ longhorn_disk }}"
+  register: disk_stat
+
+- name: Create the mount point directory
+  ansible.builtin.file:
+    path: "{{ longhorn_mount_point }}"
+    state: directory
+    mode: '0755'
+
+- name: Skip host if Longhorn disk doesn't exist
+  ansible.builtin.meta: end_host
+  when: not disk_stat.stat.exists
+
+- name: Check if longhorn partition exists
+  ansible.builtin.stat:
+    path: "{{ longhorn_partition }}"
+  register: partition_stat
+
+- name: Include prepare-disk.yml if partition is missing
+  ansible.builtin.include_tasks: prepare-disk.yml
+  when: not partition_stat.stat.exists
+
+- name: Exit early after preparing disk
+  ansible.builtin.meta: end_play
+  when: not partition_stat.stat.exists
+
+- name: Check if filesystem exists on node
+  community.general.filesystem:
+    dev: "{{ longhorn_partition }}"
+    fstype: "{{ longhorn_disk_fs }}"
+    state: present
+  check_mode: yes
+  register: fs_check
+
+- name: Mount the partition
+  ansible.posix.mount:
+    src: "{{ longhorn_disk }}1" # Mount the first partition
+    path: "{{ longhorn_mount_point }}"
+    fstype: "{{ longhorn_disk_fs }}"
+    state: mounted 
+    opts: defaults,nofail 
+  when: fs_check is defined and not fs_check.changed
+
+- name: Check if .ansible file exists
+  stat:
+    path: "{{ longhorn_mount_point }}/.ansible"
+  register: longhorn_ansible_file
+
+- name: Unmount the disk
+  mount:
+    path: "{{ longhorn_mount_point }}"
+    state: unmounted
+  when: longhorn_ansible_file is defined and not longhorn_ansible_file.stat.exists 
+  
+
+- include_tasks: prepare-disk.yml
+  when: longhorn_ansible_file is defined and not longhorn_ansible_file.stat.exists 

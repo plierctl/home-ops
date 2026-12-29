@@ -1,0 +1,32 @@
+pxe_start_server: true
+
+pxe_server_ip: "{{ansible_default_ipv4.address}}"
+pxe_ip_parts: "{{ pxe_server_ip.split('.') }}"
+pxe_gateway: "{{ pxe_ip_parts[0] }}.{{ pxe_ip_parts[1] }}.{{ pxe_ip_parts[2] }}.1"
+pxe_broadcast: "{{ pxe_ip_parts[0] }}.{{ pxe_ip_parts[1] }}.{{ pxe_ip_parts[2] }}.255"
+pxe_network: "{{ pxe_ip_parts[0] }}.{{ pxe_ip_parts[1] }}.{{ pxe_ip_parts[2] }}.0"
+pxe_netmask: 255.255.255.0
+
+
+host_ip_parts: "{{ ansible_host.split('.') }}"
+host_gateway: "{{ host_ip_parts[0] }}.{{ host_ip_parts[1] }}.{{ host_ip_parts[2] }}.1"
+
+
+
+debian_base_path: "https://deb.debian.org/debian/dists/stable/main/installer-amd64/current/images"
+debian_netboot_path: "netboot/debian-installer/amd64"
+# iso_url: "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.1.0-amd64-netinst.iso"
+# iso_checksum: "sha256:658b28e209b578fe788ec5867deebae57b6aac5fce3692bbb116bab9c65568b3"
+
+iso_url: "https://repo.almalinux.org/almalinux/10/isos/x86_64/AlmaLinux-10.0-x86_64-minimal.iso"
+iso_checksum: "sha256:e73ccc95ff21a43ab23eebe227257fa34df091570b2bcf8a23f918bf9b662fc3"
+# iso_url: "https://releases.ubuntu.com/24.04/ubuntu-24.04.2-live-server-amd64.iso"
+# iso_checksum: "sha256:d6dab0c3a657988501b4bd76f1297c053df710e06e0c3aece60dead24f270b4d"
+
+http_content_dir: "/home/ansible/pxe-files"
+timezone: America/Chicago
+dhcp_proxy: true
+dns_server: 10.0.80.1
+
+target_group: k8s_metal
+preseed_pass_hash: "{{ ansible_user_pass | password_hash('sha512') }}"

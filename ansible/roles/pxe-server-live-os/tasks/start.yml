@@ -1,0 +1,168 @@
+- name: Get Docker info
+  docker_host_info: {}
+  register: docker_info_result
+
+
+- name: Ensure Docker is running on a supported operating system
+  fail:
+    msg: Docker host networking driver only works on Linux hosts, and is not supported on Docker Desktop for Mac or Windows (you can use a Linux VM with bridged networking instead)
+  when:
+    - docker_info_result.host_info.OperatingSystem == "Docker Desktop"
+
+- name: Get names of all running Docker containers
+  command: >-
+    docker ps --format '{{"{{"}}.Names{{"}}"}}'
+  register: running_container_names
+  changed_when: false
+
+- name: Stop all running Docker containers
+  community.docker.docker_container:
+    name: "{{ item }}"
+    state: stopped
+  loop: "{{ running_container_names.stdout_lines }}"
+  when: running_container_names.stdout_lines | length > 0
+
+- name: Clear out init-config dir
+  ansible.builtin.file:
+    path: "{{ http_content_dir }}/files/data/init-config"
+    state: absent
+
+# - name: Clear out OS dir for fresh extraction
+#   ansible.builtin.file:
+#     path: "{{ http_content_dir }}/files/data/os"
+#     state: absent
+
+
+- name: Create file structure on remote host
+  ansible.builtin.copy:
+    src: "{{ role_path }}/files"
+    dest: "{{ http_content_dir }}"
+    mode: 0644
+
+- name: Download Debian SHA256SUMS
+  ansible.builtin.get_url:
+    url: "{{ debian_base_path }}/SHA256SUMS"
+    dest: "{{ http_content_dir }}/files/data/os/DEBIAN_SHA256SUMS"
+    mode: 0644
+  register: debian_sha256sums
+
+- name: Read SHA256SUMS file
+  slurp:
+    src: "{{ debian_sha256sums.dest }}"
+  register: sha256sum_file_content
+
+# - name: Debug decoded SHA256SUMS lines
+#   debug:
+#     msg: "{{ sha256sum_file_content.content | b64decode | split('\n')
+#             | select('match', '^[a-f0-9]{64}  \\./.+$')
+#             | map('regex_replace', '^([a-f0-9]{64})  \\./(.+)$', '\\2|\\1')
+#             | map('split', '|')
+#             }}"
+
+
+- name: Extract valid checksum lines
+  set_fact:
+    sha256_lines: "{{
+        sha256sum_file_content.content
+        | b64decode
+        | split('\n')
+        | select('match', '^[a-f0-9]{64}  \\./.+$')
+        | map('regex_replace', '^([a-f0-9]{64})  \\./(.+)$', '\\2|\\1')
+        | map('split', '|')
+        | list
+      }}"
+
+  delegate_to: localhost
+
+
+- name: Build checksum map dictionary (filename → checksum)
+  set_fact:
+    checksum_map: "{{ dict(hostvars['localhost'].sha256_lines) }}"
+  delegate_to: localhost
+
+
+
+# - name: Download boot image
+#   ansible.builtin.get_url:
+#     url: "{{ iso_url }}"
+#     dest: "{{ http_content_dir }}/files/data/iso/{{ iso_url | basename }}"
+#     checksum: "{{ iso_256checksum }}"
+#     mode: 0644
+#   register: iso
+
+- name: Mount ISO
+  ansible.builtin.mount:
+    path: /mnt/debian-live
+    src: "{{ http_content_dir }}/files/data/iso/{{ iso_url | basename }}"
+    fstype: iso9660
+    state: mounted
+
+- name: Copy live boot files
+  ansible.builtin.copy:
+    src: "/mnt/debian-live/live/{{ item }}"
+    dest: "{{ http_content_dir }}/files/data/os/{{ item }}"
+    remote_src: true
+  loop:
+    - vmlinuz
+    - initrd.img
+    - filesystem.squashfs
+
+# - name: Copy grubx64.efi
+#   ansible.builtin.copy:
+#     src: "/mnt/debian-live/EFI/boot/grubx64.efi"
+#     dest: "{{ http_content_dir }}/files/data/os/grubx64.efi"
+#     remote_src: true
+
+- name: Download grubx64 image
+  ansible.builtin.get_url:
+    url: "{{ debian_base_path }}/{{ debian_netboot_path }}/grubx64.efi"
+    dest: "{{ http_content_dir }}/files/data/os/grubx64.efi"
+    checksum: "sha256:{{ hostvars['localhost'].checksum_map[debian_netboot_path ~ '/grubx64.efi'] }}"
+    mode: 0744
+
+- name: Generate docker-compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ http_content_dir }}/files/docker-compose.yml"
+    mode: 0644
+
+- name: Generate dnsmasq config
+  ansible.builtin.template:
+    src: dnsmasq.conf.j2
+    dest: "{{ http_content_dir }}/files/data/pxe-config/dnsmasq.conf"
+    mode: 0644
+
+- name: Generate GRUB config
+  ansible.builtin.template:
+    src: grub.cfg.j2
+    dest: "{{ http_content_dir }}/files/data/pxe-config/grub.cfg"
+    mode: 0644
+
+
+- name: Create mac init-config folders
+  ansible.builtin.file:
+    path: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] }}"
+    mode: 0644
+    state: directory
+  loop: "{{ groups[target_group] }}"
+
+- name: Generate cloud-init config for each machine
+  ansible.builtin.template:
+    src: cloud-init.yaml.j2
+    dest: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] }}/user-data.yaml"
+    mode: 0644
+  loop: "{{ groups[target_group] }}"
+
+- name: Generate cloud-init network config for each machine
+  ansible.builtin.template:
+    src: cloud-network.yaml.j2
+    dest: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] }}/network-config.yaml"
+    mode: 0644
+  loop: "{{ groups[target_group] }}"
+
+
+- name: Start the ephemeral PXE server
+  community.docker.docker_compose_v2:
+    project_src: "{{ http_content_dir }}/files"
+    state: present
+    build: always

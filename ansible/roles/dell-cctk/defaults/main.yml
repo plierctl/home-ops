@@ -1,0 +1,40 @@
+cctk_app_path: "/opt/dell/dcc/cctk"
+cctk_download_dir: "/tmp/cctk"
+
+# The FOLDER id is different for every release, so update the url, sha256 and package names together.
+# https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=xkffx
+cctk_deb_url: "https://dl.dell.com/FOLDER15272374M/1/command-configure_5.3.0-21.ubuntu24_amd64.tar.gz"
+cctk_deb_sha256: "5d1d717950462aea8b564afee7197be5875a9cd8a3936e452977cee4e18d6bcc"
+cctk_deb_packages:
+  - "srvadmin-hapi_9.5.0_amd64.deb"
+  - "command-configure_5.3.0-21.ubuntu24_amd64.deb"
+
+# https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=5551w
+cctk_rpm_url: "https://dl.dell.com/FOLDER15272244M/1/command-configure-5.3.0-4.el9.x86_64.tar.gz"
+cctk_rpm_sha256: "9083784a1bbed6574b63438208b485cf8511958aeb47a35a2d0d0b64d958692e"
+cctk_rpm_packages:
+  - "srvadmin-hapi-9.5.0-4063.16816.el8.x86_64.rpm"
+  - "command-configure-5.3.0-4.el9.x86_64.rpm"
+
+cctk_options:
+  - "--WakeOnLan=LanOnly"
+  - "--Aspm=Auto"
+  - "--AcPwrRcvry=Last"
+  - "--CStatesCtrl=Enabled"
+  - "--DeepSleepCtrl=S4AndS5" #Disabled for WOL
+  - "--InternalSpeaker=Disabled"
+  - "--Speedstep=Enabled"
+  - "--TurboMode=Enabled"
+  - "--Virtualization=Enabled"
+  - "--UefiNwStack=Enabled"
+  - "--WarningsAndErr=ContWrnErr"
+  - "--WirelessLAN=Enabled" #Enable WLAN m.2 slot
+  - "--LogicProc=Enabled" # HYPERTHREADING
+  - "BootOrder --ActiveBootList=uefi"
+  - "BootOrder --BootListType=uefi --Sequence=hdd,embnicipv4 --EnableDevice=hdd,embnicipv4 --DisableDevice=embnicipv6"
+
+
+
+#add halt on keyboard
+
+#--ForcePxeOnNextBoot=Enabled

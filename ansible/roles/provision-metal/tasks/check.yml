@@ -1,0 +1,22 @@
+- name: Check if host is online via SSH
+  wait_for:
+    host: "{{ inventory_hostname }}"
+    port: 22
+    timeout: 5
+  register: online_check
+  ignore_errors: true
+
+- name: Set online status fact
+  set_fact:
+    online: "{{ online_check is succeeded }}"
+
+- name: Check for marker file
+  stat:
+    path: /root/.ansible.imaged
+  register: marker_check
+  ignore_errors: true
+  when: online
+
+- name: Decide whether to reimage via PXE
+  set_fact:
+    reimage_needed: "{{ redeploy_metal | bool or not marker_check.stat.exists or not online}}"

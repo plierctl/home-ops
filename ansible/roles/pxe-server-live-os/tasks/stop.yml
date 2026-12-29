@@ -1,0 +1,5 @@
+- name: Stop the ephemeral PXE server if running
+  community.docker.docker_compose_v2:
+    project_src: "{{ http_content_dir }}/files"
+    state: absent
+    build: always

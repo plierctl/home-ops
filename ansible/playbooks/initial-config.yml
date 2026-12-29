@@ -1,0 +1,14 @@
+---
+- name: Initial Server Configuration
+  hosts:  linux,k8s
+  become: true
+  roles:
+    - role: init-config
+    - role: geerlingguy.ntp
+    - role: geerlingguy.security
+
+- name: Dell CCTK settings
+  hosts: k8s_metal
+  become: true
+  roles:
+    - role: dell-cctk

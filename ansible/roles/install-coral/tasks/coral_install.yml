@@ -1,0 +1,64 @@
+---
+#from: https://coral.ai/docs/m2/get-started/
+
+#apt-key is deprecated
+# - name: add coral.ai apt-key
+#   ansible.builtin.apt_key: 
+#     url: https://packages.cloud.google.com/apt/doc/apt-key.gpg
+#     state: present 
+
+
+- name: Install gnupg (for gpg command)
+  ansible.builtin.apt:
+    name: gnupg
+    state: present
+    update_cache: yes
+
+- name: Download coral.ai GPG key
+  ansible.builtin.get_url:
+    url: https://packages.cloud.google.com/apt/doc/apt-key.gpg
+    dest: /usr/share/keyrings/coral-archive-keyring.gpg
+    mode: '0644'
+
+- name: Add Coral APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/coral-archive-keyring.gpg] https://packages.cloud.google.com/apt coral-edgetpu-stable main"
+    filename: coral-edgetpu
+    state: present
+
+
+- name: install PCIe driver and Edge TPU runtime packages
+  ansible.builtin.apt: 
+    name: 
+      - gasket-dkms 
+      - libedgetpu1-std
+    state: present
+    update_cache: yes
+
+
+- name: Ensure group 'apex' exists with GID 1002
+  group:
+    name: apex
+    gid: 1002
+    state: present
+
+- name: Add udev rule for apex subsystem
+  lineinfile:
+    path: /etc/udev/rules.d/65-apex.rules
+    line: 'SUBSYSTEM=="apex", MODE="0660", GROUP="apex"'
+    create: yes
+    state: present
+    insertafter: EOF
+
+  notify: #did not trigger on first run
+    - blackremove
+    - reboot
+
+- name: blackremove
+  file:
+    path: "/etc/modprobe.d/blacklist-apex.conf"
+    state: absent
+
+- name: Reboot if required
+  reboot:
+    msg: Handler reboot

@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+# vars:
+# #   # CONTROLLER: "{{ sh `kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}'` }}"
+#   NODES: "{{ sh `kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name} {end}'` }}"
+
+tasks:
+  apps:
+    desc: Bootstrap Apps
+    prompt: Bootstrap apps into k3s cluster?
+    preconditions:
+      - which infisical helmfile kubectl yq minijinja-cli
+      - test -f "{{.KUBECONFIG}}"
+      - test -f {{.BOOTSTRAP_DIR}}/helmfile.d/00-crds.yaml
+      - test -f {{.BOOTSTRAP_DIR}}/helmfile.d/01-apps.yaml
+      - test -f {{.BOOTSTRAP_DIR}}/resources.yaml.j2
+
+    cmds:
+      # - until kubectl wait nodes --for=condition=Ready=False --all --timeout=10m; do sleep 5; done
+      # - task: resources
+      # Apply CRDs first
+      # - task: crds
+      # Then sync apps
+      - helmfile -f {{ .BOOTSTRAP_DIR }}/helmfile.d/01-apps.yaml sync --hide-notes
+
+  test-apply resources:
+    desc: "Apply Kubernetes resources"
+    preconditions:
+      - which infisical helmfile kubectl yq
+      - test -f "{{.KUBECONFIG}}"
+    cmds:
+      - |
+        echo "Applying resources..."
+        infisical run --recursive -- minijinja-cli --env {{ .BOOTSTRAP_DIR }}/resources.yaml.j2
+
+  resources:
+    desc: "Apply Kubernetes resources"
+    cmds:
+      - |
+        echo "Applying resources..."
+        infisical run --recursive -- minijinja-cli --env {{ .BOOTSTRAP_DIR }}/resources.yaml.j2  | kubectl apply --server-side --field-manager bootstrap --force-conflicts -f -
+
+  crds:
+    desc: Apply CRDs from bootstrap helmfile (for adding new CRDs to existing cluster)
+    preconditions:
+      - which helmfile kubectl yq
+      - test -f {{.BOOTSTRAP_DIR}}/helmfile.d/00-crds.yaml
+    cmds:
+      - helmfile -f "{{.BOOTSTRAP_DIR}}/helmfile.d/00-crds.yaml" template -q | kubectl apply --server-side --force-conflicts -f -
+
+  flux:
+    desc: flux takes over
+    preconditions:
+      - which helmfile kubectl yq
+      - test -f {{.BOOTSTRAP_DIR}}/helmfile.d/02-flux.yaml
+    cmds:
+      - helmfile -f "{{.BOOTSTRAP_DIR}}/helmfile.d/02-flux.yaml" template -q | kubectl apply --server-side --force-conflicts -f -

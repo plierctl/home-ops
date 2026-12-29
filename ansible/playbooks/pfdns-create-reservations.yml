@@ -1,0 +1,42 @@
+---
+- name: Create DHCP reservations for k8s_nodes
+  hosts: pfsense.lab.amlucid.com
+  gather_facts: false
+  become: true
+  collections:
+    - pfsensible.core
+  vars:
+    domain: "lab.amlucid.com"
+  tasks:  
+    - name: Gather facts from k8s group
+      ansible.builtin.setup:
+      delegate_to: "{{ item }}"
+      delegate_facts: true
+      when: "'k8s' in groups"
+      loop: "{{ groups['k8s'] | default([]) }}"
+
+    #using DHCP reservations for DNS records
+    - name: Create K8S DHCP reservations in pfSense
+      pfsense_dhcp_static:
+        name: "{{ item }}"
+        arp_table_static_entry: true
+        macaddr: "{{ hostvars[item].ansible_default_ipv4.macaddress }}"
+        ipaddr: "{{ hostvars[item].ansible_host  }}"
+        netif: "VLAN80_K8S"
+        hostname: "{{ item.split('.')[0] }}"
+        descr: "Managed by ansible"
+        state: present
+      when: "'k8s' in groups"
+      loop: "{{ groups['k8s'] | default([]) }}"
+
+#DONT USE. this clears out all current dns records
+    # - name: Create K8S DNS records in pfSense
+    #   pfsense_dns_resolver:      
+    #     state: present
+    #     hosts:
+    #       - host: "{{ item }}"
+    #         domain: "{{ domain  }}"
+    #         ip: "{{ hostvars[item].ansible_host  }}"
+    #         descr: "Managed by ansible"
+    #   loop: "{{ groups['k8s'] }}"
+

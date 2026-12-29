@@ -1,0 +1,53 @@
+
+- name: Gather facts from the delegated host
+  ansible.builtin.setup:
+  delegate_to: "{{ pxe_server_node }}"
+  delegate_facts: yes
+  run_once: true
+
+- name: pxe_server start server
+  delegate_to: "{{ pxe_server_node }}"
+  delegate_facts: true
+  run_once: true
+  block:
+    - name: pxe_server start server
+      include_role:
+        name: pxe_server
+      vars:
+        pxe_start_server: true
+  when: online and reimage_needed
+
+- name: Force currently online nodes to pxe on next boot using dell cctk
+  include_role:
+    name: dell_cctk
+  vars:
+    cctk_options:
+      - "--ForcePxeOnNextBoot=Enabled"
+  when: online and reimage_needed
+
+- name: Reboot without waiting
+  ansible.builtin.shell: "nohup shutdown -r now &"
+  async: 1
+  poll: 0
+  ignore_errors: yes
+  when: online and reimage_needed
+
+- name: Wake host if it's offline
+  community.general.wakeonlan:
+    mac: "{{ mac_address }}"
+  delegate_to: localhost
+  when: not online
+
+- name: Wait for host to come up after PXE provisioning
+  wait_for:
+    host: "{{ inventory_hostname }}"
+    port: 22
+    delay: 60
+    timeout: 600
+  when: reimage_needed
+
+- name: Create .ansible marker file
+  file:
+    path: /root/.ansible.imaged
+    state: touch
+  when: reimage_needed

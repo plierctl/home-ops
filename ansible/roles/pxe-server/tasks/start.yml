@@ -1,0 +1,81 @@
+- name: Get Docker info
+  docker_host_info: {}
+  register: docker_info_result
+
+
+- name: Ensure Docker is running on a supported operating system
+  fail:
+    msg: Docker host networking driver only works on Linux hosts, and is not supported on Docker Desktop for Mac or Windows (you can use a Linux VM with bridged networking instead)
+  when:
+    - docker_info_result.host_info.OperatingSystem == "Docker Desktop"
+
+- name: Get names of all running Docker containers
+  command: >-
+    docker ps --format '{{"{{"}}.Names{{"}}"}}'
+  register: running_container_names
+  changed_when: false
+
+- name: Stop all running Docker containers
+  community.docker.docker_container:
+    name: "{{ item }}"
+    state: stopped
+  loop: "{{ running_container_names.stdout_lines }}"
+  when: running_container_names.stdout_lines | length > 0
+
+- name: Clear out OS dir for fresh extraction
+  ansible.builtin.file:
+    path: "{{ http_content_dir }}/files/data/os"
+    state: absent
+
+- name: Create file structure on remote host
+  ansible.builtin.copy:
+    src: "{{ role_path }}/files"
+    dest: "{{ http_content_dir }}"
+    mode: 0644
+
+- include_tasks: debian.yml
+  when: metal_os == 'debian'
+
+- include_tasks: alma.yml
+  when: metal_os == 'alma'
+
+
+- name: Generate docker-compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ http_content_dir }}/files/docker-compose.yml"
+    mode: 0644
+
+- name: Generate dnsmasq config
+  ansible.builtin.template:
+    src: dnsmasq.conf.j2
+    dest: "{{ http_content_dir }}/files/data/pxe-config/dnsmasq.conf"
+    mode: 0644
+
+- name: Generate GRUB config
+  ansible.builtin.template:
+    src: grub.cfg.j2
+    dest: "{{ http_content_dir }}/files/data/pxe-config/grub.cfg"
+    mode: 0644
+
+
+- name: Generate cloud-init config for each machine
+  ansible.builtin.template:
+    src: cloud-init.yaml.j2
+    dest: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] }}-cloud-init.yaml"
+    mode: 0644
+  loop: "{{ groups[target_group] }}"
+
+- name: Generate cloud-init network config for each machine
+  ansible.builtin.template:
+    src: cloud-network.yaml.j2
+    dest: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] }}-cloud-init-net.yaml"
+    mode: 0644
+  loop: "{{ groups[target_group] }}"
+
+
+- name: Start the ephemeral PXE server
+  community.docker.docker_compose_v2:
+    project_src: "{{ http_content_dir }}/files"
+    state: present
+    build: always

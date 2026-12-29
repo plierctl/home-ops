@@ -1,0 +1,117 @@
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app qbittorrent
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      annotations:
+        k8s.v1.cni.cncf.io/networks: |-
+          [{
+            "name": "multus-vlan60-static",
+            "namespace": "kube-system",
+            "ips": ["10.0.60.249/24"]
+          }]
+      dnsConfig:
+        nameservers:
+          - 10.43.0.11
+        searches: []
+      dnsPolicy: None
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      main:
+        containers:
+          qbittorrent:
+            image:
+              repository: ghcr.io/home-operations/qbittorrent
+              tag: 5.3.2@sha256:521b3d7d413eef94113ae9fde15c7589fc83480754a279d2da87d45b4d8b53f3
+            env:
+              TZ: America/Chicago
+              QBT_WEBUI_PORT: &port 80
+              QBITTORRENT__BT_PORT: 50420
+            resources:
+              requests:
+                cpu: 100m
+                memory: 3Gi
+              limits:
+                memory: 10Gi
+            probes:
+              liveness:
+                enabled: true
+                spec:
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v2/app/version
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 10
+            securityContext:
+              runAsNonRoot: true
+              readOnlyRootFilesystem: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ['ALL']
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.amlucid.com"
+        annotations:
+          gethomepage.dev/description: ""
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "{{ .Release.Namespace }}"
+          gethomepage.dev/name: "{{ .Release.Name }}"
+          gethomepage.dev/icon: "{{ .Release.Name }}.svg"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+    persistence:
+      config:
+        type: persistentVolumeClaim
+        existingClaim: "{{ .Release.Name }}"
+      tmp:
+        enabled: true
+        type: emptyDir
+      media:
+        type: nfs
+        server: 10.0.80.15
+        path: /mnt/rusty/downloads
+        globalMounts:
+          - path: /downloads

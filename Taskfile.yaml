@@ -1,0 +1,35 @@
+---
+version: "3"
+
+set: [pipefail]
+shopt: [globstar]
+
+vars:
+  KUBERNETES_DIR: "{{ .ROOT_DIR }}/kubernetes"
+  BOOTSTRAP_DIR: "{{ .ROOT_DIR }}/bootstrap"
+  ANSIBLE_DIR: "{{.ROOT_DIR}}/ansible"
+  KUBECONFIG: "{{.KUBERNETES_DIR}}/kubeconfig"
+
+env:
+  KUBECONFIG: "{{.KUBECONFIG}}"
+  MINIJINJA_CONFIG_FILE: "{{ .ROOT_DIR }}/.minijinja.toml"
+  TALOSCONFIG: "{{ .TALOS_DIR }}/talosconfig"
+  ONEPASSWORD_VAULT: kubernetes
+
+includes:
+  ansible: .taskfiles/ansible
+  bootstrap: .taskfiles/bootstrap
+  gitlab: .taskfiles/gitlab
+  kubernetes: .taskfiles/kubernetes
+  volsync: .taskfiles/volsync
+tasks:
+
+  default:
+    cmd: task --list
+    silent: true
+
+  # Ref: https://github.com/go-task/task/issues/608
+  noop:
+    internal: true
+    silent: true
+    cmd: noop() { :; }

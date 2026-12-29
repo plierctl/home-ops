@@ -1,0 +1,35 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: audiobookshelf-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: audiobookshelf
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: api.audnex.us
+        - matchName: api.audnexus.com
+        - matchName: books.google.com
+        - matchName: covers.openlibrary.org
+        - matchName: openlibrary.org
+        - matchName: www.googleapis.com
+        - matchPattern: "*.media-amazon.com"
+        - matchPattern: "*.ssl-images-amazon.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

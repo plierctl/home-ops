@@ -1,0 +1,16 @@
+---
+#longhorn
+longhorn_mount_point: "/mnt/longhorn"
+longhorn_disk_fs: ext4
+longhorn_disk: ""
+longhorn_partition: ""
+
+
+longhorn_rhel_packages:
+  - nfs-utils
+  - iscsi-initiator-utils 
+
+longhorn_deb_packages:
+  - nfs-common
+  - open-iscsi
+  - cryptsetup

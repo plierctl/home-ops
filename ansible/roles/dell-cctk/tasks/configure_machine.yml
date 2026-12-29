@@ -1,0 +1,24 @@
+- name: Check current settings BIOS
+  ansible.builtin.shell: "{{ cctk_app_path }} {{ item | split('=') | first }}"
+  register: cctk_current_settings
+  changed_when: false
+  loop: "{{ cctk_options }}"
+  when: "'BootOrder' not in item"
+
+#May switch to ini file at somepoint
+- name: Run cctk and configure BIOS
+  ansible.builtin.shell: "{{ cctk_app_path }} {{ item }}"
+  register: cctk_result
+  changed_when:  >
+    (cctk_current_settings.results
+     | selectattr('item', 'equalto', item)
+     | map(attribute='stdout')
+     | list
+     | first) not in item
+  loop: "{{ cctk_options }}"
+  when: "'BootOrder' not in item" #can't get bootorder to play nice
+
+- name: Run cctk and configure Boot Order
+  ansible.builtin.shell: "{{ cctk_app_path }} {{ item }}"
+  loop: "{{ cctk_options }}"
+  when: "'BootOrder' in item"

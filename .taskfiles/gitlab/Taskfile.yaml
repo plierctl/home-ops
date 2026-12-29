@@ -1,0 +1,118 @@
+version: '3'
+
+# Include from the root Taskfile:
+# includes:
+#   gitlab: .taskfiles/gitlab/Taskfile.yml
+#
+# Requirements: glab, jq, bash, grep
+# Run commands from a checkout of the target GitLab repository.
+
+tasks:
+  mr:list:
+    desc: List open merge requests
+    cmds:
+      - GLAB_PAGER=cat glab mr list --per-page 100
+
+  mr:renovate:
+    desc: List open merge requests authored by Renovate
+    cmds:
+      - glab mr list --author '{{.RENOVATE_AUTHOR | default "renovate"}}' --per-page 100
+
+  mr:view:
+    desc: View an MR (MR=101)
+    requires:
+      vars: [MR]
+    cmds:
+      - glab mr view '{{.MR}}'
+
+  mr:diff:
+    desc: Review changes in an MR (MR=101)
+    requires:
+      vars: [MR]
+    cmds:
+      - glab mr diff '{{.MR}}'
+
+  mr:rebase:
+    desc: Request a server-side rebase (MR=101)
+    requires:
+      vars: [MR]
+    cmds:
+      - glab mr rebase '{{.MR}}'
+
+  mr:breaking:
+    desc: Scan all open MRs for potential breaking-change indicators
+    cmds:
+      - |
+        set -eu
+        page=1
+        per_page=100
+        checked=0
+        matched=0
+        pattern='breaking[[:space:]_-]*change|breaking:|major[[:space:]_-]*update|(^|[^[:alnum:]])incompatible([^[:alnum:]]|$)'
+        while :; do
+          mrs="$(glab mr list --output json --page "$page" --per-page "$per_page")" || exit 1
+          count="$(printf '%s\n' "$mrs" | jq 'length')" || exit 1
+          [ "$count" -gt 0 ] || break
+          checked=$((checked + count))
+          # Output each matching MR only once, even if multiple keywords match.
+          results="$(printf '%s\n' "$mrs" | jq -r --arg regex "$pattern" '
+            .[] | select(([.title // "", .description // ""] | join("\n")) | test($regex; "i")) |
+            "!\(.iid)  \(.title)\n    \(.web_url // "")"
+          ')" || exit 1
+          if [ -n "$results" ]; then
+            printf '%s\n' "$results"
+            matched=$((matched + $(printf '%s\n' "$results" | grep -c '^!')))
+          fi
+          [ "$count" -lt "$per_page" ] && break
+          page=$((page + 1))
+        done
+        echo "Scanned $checked open MRs; $matched potential breaking-change MR(s)."
+        # Informational scan: matches do not fail the task.
+
+  mr:merge:
+    desc: Merge selected MRs sequentially (MRS="101-103,109"; optional FORCE=true)
+    requires:
+      vars: [MRS]
+    cmds:
+      - |
+        set -eu
+        selection='{{.MRS}}'
+        force='{{.FORCE | default "false"}}'
+        # Expand comma-separated numbers and inclusive numeric ranges.
+        ids="$(printf '%s' "$selection" | awk -v RS=',' '
+          /^[0-9]+$/ { print; next }
+          /^[0-9]+-[0-9]+$/ {
+            split($0, bounds, "-")
+            if (bounds[1] > bounds[2]) exit 1
+            for (i = bounds[1]; i <= bounds[2]; i++) print i
+            next
+          }
+          { exit 1 }
+        ')" || { echo "Invalid MRS selection: $selection" >&2; exit 2; }
+        [ -n "$ids" ] || { echo 'No MR IDs supplied' >&2; exit 2; }
+        ids="$(printf '%s\n' "$ids" | awk '!seen[$0]++')"
+        echo 'Merge order:'
+        printf '  !%s\n' $ids
+        for mr in $ids; do
+          echo "Checking MR !$mr"
+          metadata="$(glab mr view "$mr" --output json)" || exit 1
+          title="$(printf '%s\n' "$metadata" | jq -r '.title // ""')"
+          echo "  $title"
+          if printf '%s\n' "$metadata" |
+            jq -r '[.title // "", .description // ""] | join("\n")' |
+            grep -Eiq 'breaking[[:space:]_-]*change|breaking:|major[[:space:]_-]*update|(^|[^[:alnum:]])incompatible([^[:alnum:]]|$)'; then
+            if [ "$force" != 'true' ]; then
+              echo "Stopped: potential breaking change in !$mr. Inspect with task gitlab:mr:view MR=$mr"
+              echo 'Override only after review with FORCE=true.'
+              exit 1
+            fi
+            echo "WARNING: overriding breaking-change keyword check for !$mr"
+          fi
+          echo "Merging !$mr"
+          glab mr merge "$mr" --auto-merge=false --yes || {
+            echo "Stopped on !$mr; later MRs were not attempted." >&2
+            exit 1
+          }
+          echo "Merged !$mr"
+          sleep 2
+        done

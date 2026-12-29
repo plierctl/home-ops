@@ -1,0 +1,36 @@
+[env]
+FLATE_PATH = '{{config_root}}/kubernetes/flux/cluster'
+KUBECONFIG = "{{config_root}}/kubernetes/kubeconfig"
+K8S_AUTH_KUBECONFIG="{{config_root}}/kubeconfig"
+MINIJINJA_CONFIG_FILE = "{{config_root}}/.minijinja.toml"
+TALOSCONFIG = "{{config_root}}/talosconfig"
+
+[shell_alias]
+k = "kubectl"
+
+
+[tools]
+python = "3.15.3"
+"pipx:ansible" = { version = "latest", uvx = true, uvx_args = "--with passlib --with-executables-from ansible-core" }
+cloudflared = "latest"
+cilium-cli = "latest"
+cilium-hubble = "latest"
+"github:home-operations/flate" = "v0.8.3"
+glab = "latest"
+flux2 = "latest"
+helm = "latest"
+helmfile = "latest"
+infisical = "0.43.98"
+jq = "latest"
+kubectl = "latest"
+kustomize = "latest"
+kopia = "latest"
+krew = "latest"
+stern = "latest"
+task = "latest"
+terraform = "latest"
+talos = "latest"
+trivy = "latest"
+pipx = "latest"
+uv = "latest"
+yq = "latest"

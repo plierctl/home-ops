@@ -1,0 +1,93 @@
+---
+- name: Cluster Preq | Install k8s packages and configure VLAN interfaces
+  hosts: k8s
+  gather_facts: true
+  become: true
+  vars:
+    deb_k8s_packages:
+    - nfs-common
+    - open-iscsi
+    - intel-gpu-tools
+    - ifupdown
+    - cryptsetup
+    vlans:
+      - id: 5
+      - id: 20
+      - id: 25
+      - id: 40
+      - id: 60
+    base_interface: eth0
+  tasks:
+    - name: Install k8s packages apt
+      apt:
+        name: "{{ deb_k8s_packages }}"
+        state: present
+        update_cache: true
+
+
+    - name: Ensure VLAN package is installed
+      ansible.builtin.apt:
+        name: vlan
+        state: present
+        update_cache: yes
+
+    - name: Ensure 8021q module is loaded at boot
+      ansible.builtin.copy:
+        dest: "/etc/modules-load.d/8021q.conf"
+        content: "8021q\n"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Load 8021q module immediately
+      ansible.builtin.modprobe:
+        name: 8021q
+        state: present
+
+    - name: Ensure /etc/network/interfaces.d exists
+      file:
+        path: /etc/network/interfaces.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Create VLAN interface config files (no IP)
+      ansible.builtin.copy:
+        dest: "/etc/network/interfaces.d/{{ base_interface }}.{{ item.id }}.cfg"
+        content: |
+          auto {{ base_interface }}.{{ item.id }}
+          iface {{ base_interface }}.{{ item.id }} inet manual
+              vlan-raw-device {{ base_interface }}
+        owner: root
+        group: root
+        mode: '0644'
+      loop: "{{ vlans }}"
+
+    - name: Bring up VLAN interfaces
+      ansible.builtin.command:
+        cmd: "ifup {{ base_interface }}.{{ item.id }}"
+      loop: "{{ vlans }}"
+      register: ifup_results
+      failed_when: false   # allow checking manually
+
+    - name: Fail if any VLAN failed to come up
+      ansible.builtin.fail:
+        msg: "VLAN {{ item.item.id }} failed to ifup: {{ item.stderr }}"
+      when: item.rc != 0
+      loop: "{{ ifup_results.results }}"
+
+    - name: System Configuration | Sysctl
+      ansible.posix.sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-kubernetes.conf
+        reload: true
+      with_dict: "{{ sysctl_config }}"
+      vars:
+        sysctl_config:
+          fs.inotify.max_queued_events: 65536
+          fs.inotify.max_user_watches: 524288
+          fs.inotify.max_user_instances: 8192
+          net.core.rmem_max: 2500000
+          net.core.wmem_max: 2500000

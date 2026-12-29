@@ -1,0 +1,2 @@
+- name: Start pxe server
+  include_tasks: ubuntu.yml

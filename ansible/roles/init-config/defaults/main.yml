@@ -1,0 +1,3 @@
+rhel_init_packages: []
+deb_init_packages: []
+users_to_create: {}

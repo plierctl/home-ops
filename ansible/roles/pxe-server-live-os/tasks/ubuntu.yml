@@ -1,0 +1,223 @@
+
+- name: Get Docker info
+  docker_host_info: {}
+  register: docker_info_result
+
+
+- name: Ensure Docker is running on a supported operating system
+  fail:
+    msg: Docker host networking driver only works on Linux hosts, and is not supported on Docker Desktop for Mac or Windows (you can use a Linux VM with bridged networking instead)
+  when:
+    - docker_info_result.host_info.OperatingSystem == "Docker Desktop"
+
+- name: Get names of all running Docker containers
+  command: >-
+    docker ps --format '{{"{{"}}.Names{{"}}"}}'
+  register: running_container_names
+  changed_when: false
+
+- name: Validate target group is defined and non-empty
+  ansible.builtin.assert:
+    that:
+      - target_group in groups
+      - groups[target_group] | length > 0
+    fail_msg: "target_group '{{ target_group }}' is not defined or has no hosts"
+
+- name: Validate required host vars for each target host
+  ansible.builtin.assert:
+    that:
+      - hostvars[item]['metal_mac'] is defined
+      - hostvars[item]['metal_mac'] | string | length > 0
+      - hostvars[item]['ansible_host'] is defined
+      - hostvars[item]['ansible_host'] | string | length > 0
+    fail_msg: "Host '{{ item }}' must define metal_mac and ansible_host"
+  loop: "{{ groups[target_group] }}"
+
+- name: Stop all running Docker containers
+  community.docker.docker_container:
+    name: "{{ item }}"
+    state: stopped
+  loop: "{{ running_container_names.stdout_lines }}"
+  when: running_container_names.stdout_lines | length > 0
+
+- name: Clear out init-config dir
+  ansible.builtin.file:
+    path: "{{ http_content_dir }}/files/data/init-config"
+    state: absent
+
+- name: Clear out OS dir for fresh extraction
+  ansible.builtin.file:
+    path: "{{ http_content_dir }}/files/data/os"
+    state: absent
+
+
+- name: Create file structure on remote host
+  ansible.builtin.copy:
+    src: "{{ role_path }}/files"
+    dest: "{{ http_content_dir }}"
+    mode: 0644
+
+
+- name: Download boot image
+  ansible.builtin.get_url:
+    url: "{{ iso_url }}"
+    dest: "{{ http_content_dir }}/files/data/iso/{{ iso_url | basename }}"
+    checksum: "{{ iso_256checksum }}"
+    mode: 0644
+  register: iso
+
+- name: Mount ISO
+  ansible.builtin.mount:
+    path: /mnt/ubuntu-live
+    src: "{{ http_content_dir }}/files/data/iso/{{ iso_url | basename }}"
+    fstype: iso9660
+    state: mounted
+
+- name: Copy live boot files
+  ansible.builtin.copy:
+    src: "/mnt/ubuntu-live/casper/{{ item }}"
+    dest: "{{ http_content_dir }}/files/data/os/{{ item }}"
+    remote_src: true
+  loop:
+    - vmlinuz
+    - initrd
+
+- name: Install tools required to extract deb packages
+  ansible.builtin.apt:
+    name:
+      - dpkg-dev
+    state: present
+    update_cache: true
+
+- name: Create temp directory for package extraction
+  ansible.builtin.file:
+    path: /tmp/pxe-packages
+    state: directory
+    mode: "0755"
+
+- name: Download shim-signed package
+  ansible.builtin.command:
+    cmd: apt download shim-signed
+    chdir: /tmp/pxe-packages
+  changed_when: true
+
+- name: Find shim package
+  ansible.builtin.find:
+    paths: /tmp/pxe-packages
+    patterns: "shim-signed*.deb"
+  register: shim_pkg
+
+- name: Extract bootx64.efi
+  ansible.builtin.shell: |
+    dpkg-deb --fsys-tarfile {{ shim_pkg.files[0].path }} \
+      | tar x ./usr/lib/shim/shimx64.efi.signed.latest -O \
+      > {{ http_content_dir }}/files/data/os/bootx64.efi
+  args:
+    executable: /bin/bash
+
+- name: Download grub-efi-amd64-signed package
+  ansible.builtin.command:
+    cmd: apt download grub-efi-amd64-signed
+    chdir: /tmp/pxe-packages
+  changed_when: true
+
+- name: Find grub signed package
+  ansible.builtin.find:
+    paths: /tmp/pxe-packages
+    patterns: "grub-efi-amd64-signed*.deb"
+  register: grub_pkg
+
+- name: Extract signed grubx64.efi
+  ansible.builtin.shell: |
+    dpkg-deb --fsys-tarfile {{ grub_pkg.files[0].path }} \
+      | tar x ./usr/lib/grub/x86_64-efi-signed/grubnetx64.efi.signed -O \
+      > {{ http_content_dir }}/files/data/os/grubx64.efi
+  args:
+    executable: /bin/bash
+
+- name: Download grub-common package
+  ansible.builtin.command:
+    cmd: apt download grub-common
+    chdir: /tmp/pxe-packages
+  changed_when: true
+
+- name: Find grub-common package
+  ansible.builtin.find:
+    paths: /tmp/pxe-packages
+    patterns: "grub-common*.deb"
+  register: grub_common_pkg
+
+- name: Extract unicode.pf2
+  ansible.builtin.shell: |
+    dpkg-deb --fsys-tarfile {{ grub_common_pkg.files[0].path }} \
+      | tar x ./usr/share/grub/unicode.pf2 -O \
+      > {{ http_content_dir }}/files/data/os/unicode.pf2
+  args:
+    executable: /bin/bash
+
+# - name: Copy grubx64.efi
+#   ansible.builtin.copy:
+#     src: "/mnt/ubuntu-live/EFI/boot/grubx64.efi"
+#     dest: "{{ http_content_dir }}/files/data/os/grubx64.efi"
+#     remote_src: true
+
+- name: Unmount ISO
+  ansible.builtin.mount:
+    path: /mnt/ubuntu-live
+    src: "{{ http_content_dir }}/files/data/iso/{{ iso_url | basename }}"
+    fstype: iso9660
+    state: absent
+
+- name: Generate docker-compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ http_content_dir }}/files/docker-compose.yml"
+    mode: 0644
+
+- name: Generate dnsmasq config
+  ansible.builtin.template:
+    src: dnsmasq.conf.j2
+    dest: "{{ http_content_dir }}/files/data/pxe-config/dnsmasq.conf"
+    mode: 0644
+
+- name: Generate GRUB config
+  ansible.builtin.template:
+    src: grub.cfg.j2
+    dest: "{{ http_content_dir }}/files/data/pxe-config/grub.cfg"
+    mode: 0644
+
+- name: Create mac init-config folders
+  ansible.builtin.file:
+    path: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] | lower | replace('-', ':') }}"
+    mode: 0755
+    state: directory
+  loop: "{{ groups[target_group] }}"
+
+- name: Generate cloud-init meta-data
+  ansible.builtin.copy:
+    dest: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] | lower | replace('-', ':') }}/meta-data"
+    content: |
+      instance-id: {{ hostvars[item]['metal_mac'] | lower | replace('-', ':') }}
+      local-hostname: {{ item }}
+  loop: "{{ groups[target_group] }}"
+
+
+- name: Generate cloud-init config for each machine
+  ansible.builtin.template:
+    src: cloud-init.yaml.j2
+    dest: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] | lower | replace('-', ':') }}/user-data"
+    mode: 0644
+  loop: "{{ groups[target_group] }}"
+
+- name: Generate cloud-init network config for each machine
+  ansible.builtin.template:
+    src: cloud-network.yaml.j2
+    dest: "{{ http_content_dir }}/files/data/init-config/{{ hostvars[item]['metal_mac'] | lower | replace('-', ':') }}/network-config"
+    mode: 0644
+  loop: "{{ groups[target_group] }}"
+
+- name: Start the ephemeral PXE server
+  community.docker.docker_compose_v2:
+    project_src: "{{ http_content_dir }}/files"
+    state: present
+    build: always

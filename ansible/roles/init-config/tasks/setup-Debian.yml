@@ -1,0 +1,11 @@
+- name: Install user packages apt
+  apt:
+    name: "{{ deb_init_packages }}"
+    state: present
+    update_cache: true
+
+- name: Remove search line from /etc/resolv.conf. Clean up from DHCP
+  ansible.builtin.lineinfile:
+    path: /etc/resolv.conf
+    regexp: '^search\s+'
+    state: absent

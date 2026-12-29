@@ -1,0 +1,113 @@
+
+
+# Server plan
+apiVersion: upgrade.cattle.io/v1
+kind: Plan
+metadata:
+  name: server-plan
+spec:
+  window:
+    days:
+      - monday
+      - tuesday
+      - wednesday
+      - thursday
+      - friday
+      - saturday
+      - sunday
+    startTime: 3:00
+    endTime: 4:00
+    timeZone: America/Chicago
+  concurrency: 1
+  cordon: true
+  nodeSelector:
+    matchExpressions:
+    - key: node-role.kubernetes.io/control-plane
+      operator: In
+      values:
+      - "true"
+  serviceAccountName: system-upgrade-controller
+  upgrade:
+    image: rancher/k3s-upgrade
+  version: v1.37.4+k3s1 #renovate: github-releases=k3s-io/k3s
+---
+# Agent plan
+apiVersion: upgrade.cattle.io/v1
+kind: Plan
+metadata:
+  name: agent-plan
+spec:
+  window:
+    days:
+      - monday
+      - tuesday
+      - wednesday
+      - thursday
+      - friday
+      - saturday
+      - sunday
+    startTime: 3:00
+    endTime: 4:00
+    timeZone: America/Chicago
+  concurrency: 2
+  cordon: true
+  nodeSelector:
+    matchExpressions:
+    - key: node-role.kubernetes.io/control-plane
+      operator: DoesNotExist
+  prepare:
+    args:
+    - prepare
+    - server-plan
+    image: rancher/k3s-upgrade
+  serviceAccountName: system-upgrade-controller
+  upgrade:
+    image: rancher/k3s-upgrade
+  version: v1.37.4+k3s1 #renovate: github-releases=k3s-io/k3s
+
+---
+apiVersion: upgrade.cattle.io/v1
+kind: Plan
+metadata:
+  name: debian-upgrade
+spec:
+  window:
+    days:
+      - monday
+      - tuesday
+      - wednesday
+      - thursday
+      - friday
+      - saturday
+      - sunday
+    startTime: 4:30
+    endTime: 5:30
+    timeZone: America/Chicago
+  concurrency: 2
+  serviceAccountName: system-upgrade-controller
+  cordon: true
+  nodeSelector:
+    matchExpressions:
+    - key: kubernetes.io/os
+      operator: In
+      values:
+      - "linux"
+  version: trixie-20261218 # renovate: docker=debian versioning=regex:^trixie-(?<major>[0-9]{8})$
+  upgrade:
+    image: debian
+    command: ["chroot", "/host", "bash", "-c"]
+    args:
+      - |
+        #!/bin/bash
+        export DEBIAN_FRONTEND=noninteractive
+        set -e
+
+        # Update the package list
+        apt-get update
+
+        # Apply upgrades (standard patches)
+        apt-get upgrade -y
+
+        # Clean up
+        apt-get autoremove -y
+        apt-get clean

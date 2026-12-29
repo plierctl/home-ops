@@ -1,0 +1,65 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: bookorbit-egress
+  namespace: media
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: bookorbit
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          #Required for toFQDN block to function. L7 DNS proxy is used to resolve the FQDNs in the toFQDN block below.
+          rules:
+            dns:
+              - matchPattern: "*"
+          # Allow BookOrbit to resolve external service names.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: downloads
+          # Allow access to download services such as Readarr and download clients.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: database
+            "k8s:cnpg.io/cluster": postgres18
+      # Allow access only to BookOrbit's PostgreSQL cluster.
+    - toFQDNs:
+          - matchName: github.com
+          - matchName: api.github.com
+          - matchName: api.audnex.us
+          - matchName: api.hardcover.app
+          - matchName: assets.hardcover.app
+          - matchName: books.google.com
+          - matchName: duckduckgo.com
+          - matchName: itunes.apple.com
+          - matchName: lubimyczytac.pl
+          - matchName: openlibrary.org
+          - matchName: storeapi.kobo.com
+          - matchName: www.amazon.com
+          - matchName: www.audiobooks.com
+          - matchName: www.goodreads.com
+          - matchName: www.googleapis.com
+          - matchPattern: "*.gr-assets.com"
+          - matchPattern: "*.media-amazon.com"
+          - matchPattern: "*.m.bing.net"
+          - matchPattern: "*.mzstatic.com"
+          - matchPattern: "*.ssl-images-amazon.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: smtp.gmail.com
+      toPorts:
+        - ports:
+            - port: "587"
+              protocol: TCP

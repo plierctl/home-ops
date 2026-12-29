@@ -1,0 +1,32 @@
+- name: Ensure parted is installed
+  ansible.builtin.package:
+    name: parted
+    state: present
+
+- name: Create a new ext4 primary partition
+  community.general.parted:
+    device: "{{ longhorn_disk }}"
+    number: 1
+    state: present
+    fs_type: "{{ longhorn_disk_fs }}"
+
+- name: Create filesystem node
+  community.general.filesystem:
+    dev: "{{ longhorn_partition }}"
+    fstype: "{{ longhorn_disk_fs }}"
+    state: present
+
+- name: Mount the partition
+  ansible.posix.mount:
+    src: "{{ longhorn_disk }}1"
+    path: "{{ longhorn_mount_point }}"
+    fstype: "{{ longhorn_disk_fs }}"
+    state: mounted
+    opts: defaults,nofail
+
+- name: Create .ansible to show that disk is managed by this playbook
+  ansible.builtin.file:
+    path: "{{ longhorn_mount_point }}/.ansible"
+    state: touch
+
+- include_tasks: check-storage.yml

@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+
+components:
+  - ../../components/common
+
+resources:
+  - ./atuin/ks.yaml
+  - ./bambuddy/ks.yaml
+  - ./changedetection/ks.yaml
+  - ./endurain/ks.yaml
+  - ./frigate/ks.yaml
+  - ./homepage/ks.yaml
+  - ./immich/ks.yaml
+  - ./it-tools/ks.yaml
+  - ./jobs/ks.yaml
+  - ./lubelogger/ks.yaml
+  - ./renovate/ks.yaml
+  - ./rxresume/ks.yaml
+  - ./spoolman/ks.yaml
+  - ./vaultwarden/ks.yaml
+

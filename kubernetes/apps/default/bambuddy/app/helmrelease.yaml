@@ -1,0 +1,176 @@
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app bambuddy
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      annotations:
+        k8s.v1.cni.cncf.io/networks: kube-system/multus-vlan20-iot-nointernet-dhcp
+        reloader.stakater.com/auto: "true"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: "OnRootMismatch"
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      main:
+        containers:
+          app:
+            image:
+              repository: ghcr.io/maziggy/bambuddy
+              tag: 1.4.1@sha256:0dae08ffdff5b22d5e602879d6e332dc0cec87d99991ed60a5060ce27aeb8a9a
+            env:
+              TZ: America/Chicago
+              LOG_LEVEL: INFO
+              PORT: &port 80
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *probes
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+                add:
+                  - NET_BIND_SERVICE
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 4Gi
+      # Server-side slicing sidecar (BambuStudio CLI + HTTP wrapper).
+          # Bambuddy UI: Settings -> Workflow -> Slicer -> http://localhost:3001
+          bambu-studio:
+            image:
+              repository: ghcr.io/maziggy/bambu-studio-api
+              tag: bambuddy-1.3.2@sha256:c28c16d9e11e5d7c326e05f4fb30838e2d918e6a3c301feedbb321b56bcbf647
+            env:
+              NODE_ENV: production
+              PORT: &bambuPort 3001
+              MAX_MODEL_UPLOAD_MB: "512"
+            probes:
+              liveness: &bambuProbes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *bambuPort
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness: *bambuProbes
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+          # Server-side slicing sidecar (OrcaSlicer CLI + HTTP wrapper).
+          # Bambuddy UI: Settings -> Workflow -> Slicer -> http://localhost:3003
+          slicer:
+            image:
+              repository: ghcr.io/maziggy/orca-slicer-api
+              tag: bambuddy-1.3.2@sha256:e42c1522e7f00a24400346a3342483ada265528808168c3fdc11473c9b212515
+            env:
+              NODE_ENV: production
+              PORT: &slicerPort 3003
+              MAX_MODEL_UPLOAD_MB: "512"
+            probes:
+              liveness: &slicerProbes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *slicerPort
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness: *slicerProbes
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.amlucid.com"
+        annotations:
+          gethomepage.dev/description: ""
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: 3d Prints
+          gethomepage.dev/name: "{{ .Release.Name }}"
+          gethomepage.dev/icon: "sh-{{ .Release.Name }}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+    persistence:
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /app/data
+      tmpfs:
+        type: emptyDir
+        advancedMounts:
+          main:
+            app:
+              - path: /app/logs
+                subPath: logs
+              - path: /tmp
+                subPath: tmp
+      # Scratch space for slice jobs (models + gcode); ephemeral by design,
+      # presets live in bambuddy's own DB
+      # slicer-data:
+      #   type: emptyDir
+      #   sizeLimit: 10Gi
+      #   advancedMounts:
+      #     main:
+      #       bambu-studio:
+      #         - path: /app/data
+      #           subPath: bambu
+      #       slicer:
+      #         - path: /app/data
+      #           subPath: orca

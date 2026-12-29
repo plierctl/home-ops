@@ -1,0 +1,80 @@
+---
+web:
+  port: ${GATUS_WEB_PORT}
+
+ui:
+  title: Status | Gatus
+  header: Status
+
+# alerting:
+#   pushover:
+#     application-token: ${PUSHOVER_TOKEN}
+#     default-alert:
+#       description: health-check failed
+#       failure-threshold: 3
+#       minimum-reminder-interval: 1h
+#       send-on-resolved: true
+#       success-threshold: 2
+#     priority: 1
+#     resolved-priority: 0
+#     title: Gatus
+#     user-key: ${PUSHOVER_USER_KEY}
+
+connectivity:
+  checker:
+    target: 1.1.1.1:53
+    interval: 1m
+
+endpoints:
+  - name: Cloudflare
+    group: connectivity
+    url: icmp://1.1.1.1
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: Google
+    group: connectivity
+    url: icmp://8.8.8.8
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: Quad9
+    group: connectivity
+    url: icmp://9.9.9.9
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: "internal-dns-hc"
+    group: internet
+    url: 10.0.80.1
+    dns:
+      query-type: "A"
+      query-name: "google.com"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+      - "[DNS_RCODE] == NOERROR"
+
+  - name: "internal-dns-hc-vpn"
+    group: internet
+    url: 10.43.0.11
+    dns:
+      query-type: "A"
+      query-name: "google.com"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+      - "[DNS_RCODE] == NOERROR"
+
+
+metrics: true
+
+# storage:
+#   type: sqlite
+#   caching: true
+#   path: ${GATUS_CONFIG_PATH}/gatus.db
+
+

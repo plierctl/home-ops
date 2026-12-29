@@ -1,0 +1,189 @@
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app bookorbit
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: "OnRootMismatch"
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      main:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          01-init-db:
+            image:
+              repository: ghcr.io/home-operations/postgres-init
+              tag: "18"
+            envFrom:
+              - secretRef:
+                  name: bookorbit-initdb-secret
+            command:
+              - /bin/bash
+              - -c
+              - |
+                set -euo pipefail
+
+                /entrypoint.sh
+
+                export PGHOST="$INIT_POSTGRES_HOST"
+                export PGUSER="$(printenv INIT_POSTGRES_SUPER_USER || echo postgres)"
+                export PGPASSWORD="$INIT_POSTGRES_SUPER_PASS"
+                export PGPORT="$(printenv INIT_POSTGRES_PORT || echo 5432)"
+
+                echo "Installing extensions into $INIT_POSTGRES_DBNAME on $PGHOST:$PGPORT"
+
+                psql \
+                  --dbname "$INIT_POSTGRES_DBNAME" \
+                  --set ON_ERROR_STOP=1 <<'SQL'
+                CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+                CREATE EXTENSION IF NOT EXISTS pg_trgm;
+                CREATE EXTENSION IF NOT EXISTS unaccent;
+                CREATE EXTENSION IF NOT EXISTS vector;
+                SQL
+        containers:
+          app:
+            image:
+              repository: ghcr.io/bookorbit/bookorbit
+              tag: 3.14.0@sha256:7311c33f36776d505b85e865b7a79e34590bfc9bdba1c02e2b87ee817ea067e4
+            env:
+              APP_URL: https://bookorbit.amlucid.com
+              LIBRARY_BROWSE_ROOT: /books
+              READ_ALOUD_WORKER_URL: http://127.0.0.1:8787
+              NODE_ENV: production
+              PORT: &port 80
+              TZ: America/Chicago
+              POSTGRES_DB: bookorbit
+              POSTGRES_PORT: 5432
+              POSTGRES_HOST:
+                secretKeyRef:
+                  name: bookorbit-pguser-secret
+                  key: host
+              POSTGRES_PASSWORD:
+                secretKeyRef:
+                  name: bookorbit-pguser-secret
+                  key: password
+              POSTGRES_USER:
+                secretKeyRef:
+                  name: bookorbit-pguser-secret
+                  key: user
+            envFrom:
+              - secretRef:
+                  name: bookorbit-secret
+            probes:
+              liveness:
+                enabled: true
+                spec:
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 10
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+          worker:
+            image:
+              repository: ghcr.io/bookorbit/bookorbit-read-aloud-worker
+              tag: 3.14.0
+            env:
+              TZ: America/Chicago
+              PORT: 8787
+              READ_ALOUD_WORKER_HOST: "127.0.0.1"
+              READ_ALOUD_LIBRARY_ROOTS: /books
+              READ_ALOUD_WORK_ROOT: /data/read-aloud/jobs
+              READ_ALOUD_CTC_DEVICE: webgpu
+              READ_ALOUD_WORKER_TOKEN:
+                secretKeyRef:
+                  name: bookorbit-secret
+                  key: READ_ALOUD_WORKER_TOKEN
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                cpu: "3"
+                memory: 4Gi
+                gpu.intel.com/i915: 1
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.amlucid.com"
+        annotations:
+          gethomepage.dev/description: ""
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "{{ .Release.Namespace }}"
+          gethomepage.dev/name: "{{ .Release.Name }}"
+          gethomepage.dev/icon: "{{ .Release.Name }}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+    persistence:
+      data:
+        existingClaim: *app
+      tmp:
+        type: emptyDir
+      books:
+        type: nfs
+        server: 10.0.80.15
+        path: /mnt/rusty/downloads/media/internal/books
+      usenet:
+        type: nfs
+        server: 10.0.80.15
+        path: /mnt/rusty/downloads/media/usenet
+        globalMounts:
+          - path: /usenet
+      torrents:
+        type: nfs
+        server: 10.0.80.15
+        path: /mnt/rusty/downloads/media/torrents
+        globalMounts:
+          - path: /torrents

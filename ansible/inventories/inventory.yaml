@@ -1,0 +1,84 @@
+all:
+  children:
+    pfsense:
+      hosts:
+        pfsense.lab.amlucid.com:
+          ansible_ssh_user: ansible
+          ansible_pipelining: true
+          ansible_become_password: "{{ lookup('env', 'ANSIBLE_PFSENSE_PASSWORD') }}"
+    pis:
+      hosts:
+        pi4-LR.lab.amlucid.com: {}
+    linux:
+      hosts:
+        vm-docker0.lab.amlucid.com: {}
+        vm-pxe.lab.amlucid.com: {}
+        spoolbuddy.lab.amlucid.com: {}
+    docker:
+      hosts:
+        vm-docker0.lab.amlucid.com: {}
+        vm-pxe.lab.amlucid.com: {}
+    workstation:
+      hosts:
+        taylors_machine:
+          ansible_host: 10.0.0.11
+          ansible_become_password: "{{ lookup('env', 'ANSIBLE_USER_PASSWORD') }}"
+    truenas:
+      hosts:
+        truenas.lab.amlucid.com: {}
+        truenas02.lab.amlucid.com : {}
+    proxmox:
+      hosts:
+        hv-pve0.lab.amlucid.com: {}
+
+    # ------------------- K8s Groups -------------------
+    k8s_metal:
+      hosts:
+        k8s0.lab.amlucid.com:
+          ansible_host: 10.0.80.100
+          metal_mac: '00:be:43:f5:c6:19'
+          metal_disk: nvme0n1
+          metal_os: debian
+          longhorn_disk: nvme0n1
+        k8s1.lab.amlucid.com:
+          ansible_host: 10.0.80.101
+          metal_mac: '00:be:43:e9:34:ac'
+          metal_disk: nvme0n1
+          metal_os: debian
+          longhorn_disk: nvme0n1
+        k8s-bm-m2.lab.amlucid.com:
+          ansible_host: 10.0.80.102
+          metal_mac: '14:b3:1f:22:0d:5f'
+          metal_disk: nvme0n1
+          metal_os: debian
+          longhorn_disk: nvme0n1
+        k8s-bm-w0.lab.amlucid.com:
+          ansible_host: 10.0.80.200
+          metal_mac: 'd8:9e:f3:9b:d6:24'
+          metal_disk: nvme0n1
+          metal_os: debian
+          longhorn_disk: nvme0n1
+        k8s-bm-w1.lab.amlucid.com:
+          ansible_host: 10.0.80.201
+          metal_mac: '14:b3:1f:26:ef:3a'
+          metal_disk: nvme0n1
+          metal_os: debian
+          longhorn_disk: nvme0n1
+    k8s_masters:
+      hosts:
+        k8s0.lab.amlucid.com: {}
+        k8s1.lab.amlucid.com: {}
+        k8s-bm-m2.lab.amlucid.com: {}
+    k8s_workers:
+      hosts:
+        k8s-bm-w0.lab.amlucid.com: {}
+        k8s-bm-w1.lab.amlucid.com: {}
+    coral:
+      hosts:
+        k8s-bm-w0.lab.amlucid.com: {}
+
+    # K8s aggregate/children groups
+    k8s:
+      children:
+        k8s_masters: {}
+        k8s_workers: {}

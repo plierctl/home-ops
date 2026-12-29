@@ -1,0 +1,33 @@
+---
+
+- name: Create cctk download directory
+  ansible.builtin.file:
+    path: "{{ cctk_download_dir }}"
+    mode: "0755"
+    state: directory
+
+- name: Download cctk debs from Dell
+  ansible.builtin.get_url:
+    url: "{{ cctk_deb_url }}"
+    dest: "{{ cctk_download_dir }}/{{ cctk_deb_url | basename }}"
+    checksum: "sha256:{{ cctk_deb_sha256 }}"
+    # dl.dell.com returns 403 for some user agents (e.g. curl)
+    http_agent: "Mozilla/5.0"
+    mode: "0644"
+  register: cctk_download
+  until: cctk_download is succeeded
+  retries: 3
+  delay: 5
+
+- name: Extract cctk debs
+  ansible.builtin.unarchive:
+    src: "{{ cctk_download.dest }}"
+    dest: "{{ cctk_download_dir }}"
+    remote_src: true
+
+# srvadmin-hapi is a dependency of command-configure, so it goes first
+- name: Install cctk debs
+  ansible.builtin.apt:
+    deb: "{{ cctk_download_dir }}/{{ item }}"
+    state: present
+  loop: "{{ cctk_deb_packages }}"

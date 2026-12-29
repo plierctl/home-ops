@@ -1,0 +1,26 @@
+- name: Enable CRB for AlmaLinux
+  ansible.builtin.command: dnf config-manager --set-enabled crb
+
+- name: Import EPEL GPG key for AlmaLinux 10
+  ansible.builtin.rpm_key:
+    key: https://dl.fedoraproject.org/pub/epel/RPM-GPG-KEY-EPEL-10
+    state: present
+
+- name: Install EPEL release for AlmaLinux 10
+  ansible.builtin.dnf:
+    name: https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm
+    state: present
+
+- name: Install user packages dnf
+  dnf:
+    name: "{{ rhel_init_packages }}"
+    state: present  
+    update_cache: true
+
+
+- name: Mask dev-tpmrm0.device to avoid boot hang #issue with Dell TMM
+  systemd:
+    name: dev-tpmrm0.device
+    masked: yes
+  when: ansible_facts['product_name'] is match("OptiPlex .*") 
+

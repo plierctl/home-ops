@@ -1,0 +1,19 @@
+- include_tasks: check.yml
+
+- name: Provision bare metal nodes 
+  include_tasks: provision.yml
+  when: reimage_needed
+
+- name: pxe_server stop server
+  delegate_to: "{{ pxe_server_node }}"
+  delegate_facts: true
+  run_once: true
+  block:
+    - name: pxe_server stop server
+      include_role:
+        name: pxe_server
+      vars:
+        pxe_start_server: false #false stops pxe server
+
+
+

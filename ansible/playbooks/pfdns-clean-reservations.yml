@@ -1,0 +1,15 @@
+---
+- name: Clean DHCP reservations for k8s_nodes
+  hosts: pfsense.lab.amlucid.com
+  gather_facts: false
+  become: true
+  collections:
+    - pfsensible.core
+  tasks:  
+    - name: Clean up K8S DHCP reservations in pfSense (if group exists)
+      pfsense_dhcp_static:
+        name: "{{ item }}"
+        netif: "VLAN80_K8S"
+        state: absent
+      when: "'k8s' in groups"
+      loop: "{{ groups['k8s'] | default([]) }}"

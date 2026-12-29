@@ -1,0 +1,36 @@
+- name: Create users
+  ansible.builtin.user:
+    name: "{{ item.username }}"
+    groups: "{{ item.groups }}"
+    password: "{{ item.password }}"
+    state: "present"
+    create_home: true
+    shell: "{{ item.shell }}"
+  loop: "{{ users_to_create }}"
+  no_log: true
+
+- name: Add SSH public keys
+  authorized_key:
+    user: "{{ item.username }}"
+    key: "{{ item.ssh_pub_key }}"
+    state: present
+  loop: "{{ users_to_create }}"
+  no_log: true
+
+- name: Set node_exporter_arch based on host architecture
+  set_fact:
+    node_exporter_arch: "{{ 'arch' if 'aarch64' in ansible_facts.architecture else 'amd64' }}"
+
+# - name: Ensure .zshrc exists to skip newuser installed
+#   copy:
+#     state: absent
+#     dest: "/home/taylor/.zshrc"
+#     content: |
+#       # .zshrc created by Ansible
+#       export DISABLE_AUTO_TITLE=true
+#       export ZSH_DISABLE_COMPFIX=true
+#       unsetopt zle
+#       unsetopt prompt_cr
+#     owner: "taylor"
+#     group: "taylor"
+#     mode: 0644

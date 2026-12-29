@@ -1,0 +1,139 @@
+---
+- name: Provision bare metal hosts
+  hosts: k8s_metal
+  gather_facts: false
+  become: true
+  vars:
+    redeploy_metal: true
+    pxe_server_node: vm-pxe.lab.amlucid.com
+    pfsense_vlan_interface: ixl0.80
+
+  pre_tasks:
+    - name: Check if host is online via SSH
+      delegate_to: localhost
+      become: false
+      wait_for:
+        host: "{{ ansible_host }}"
+        port: 22
+        timeout: 5
+      register: online_check
+      ignore_errors: true
+
+    - name: Set online status fact
+      set_fact:
+        online: "{{ online_check is succeeded }}"
+
+    - name: Gather facts if ping was successful
+      ansible.builtin.setup:
+      when: online
+    - name: Check for marker file
+      stat:
+        path: /root/.ansible.imaged
+      register: marker_check
+      ignore_errors: true
+      when: online
+
+    - name: Initialize marker_check for offline nodes
+      set_fact:
+        marker_check:
+          stat:
+            exists: false
+      when: not online
+
+    - name: Decide whether to reimage via PXE
+      set_fact:
+        reimage_needed: "{{ redeploy_metal | bool or not marker_check.stat.exists or not online}}"
+
+  tasks:
+  - name: Gather facts from the delegated host
+    ansible.builtin.setup:
+    delegate_to: "{{ pxe_server_node }}"
+    delegate_facts: yes
+    run_once: true
+
+  - name: pxe_server start server
+    delegate_to: "{{ pxe_server_node }}"
+    delegate_facts: true
+    run_once: true
+    block:
+      - name: pxe_server start server
+        include_role:
+          name: pxe-server
+        vars:
+          pxe_start_server: true
+          pxe_server_ip: "{{ hostvars[pxe_server_node]['ansible_default_ipv4']['address'] }}"
+    when: reimage_needed
+
+  - name: Set pxeboot on reboot start server #move to roles
+    block:
+      - name: Apply BIOS settings
+        include_role:
+          name: dell-cctk
+      - name: Set pxeboot on reboot start server
+        include_role:
+          name: dell-cctk
+        vars:
+          cctk_options:
+            - "--ForcePxeOnNextBoot=Enabled"
+    when: online and reimage_needed
+
+  - name: Reboot without waiting
+    ansible.builtin.shell: "nohup shutdown -r now &"
+    async: 1
+    poll: 0
+    ignore_errors: yes
+    when: online and reimage_needed
+
+
+  - name: Use pfsense for cross vlan WOL to wake host if it's offline
+    delegate_to: pfsense.lab.amlucid.com
+    run_once: true
+    become: true
+    ansible.builtin.shell: "wake {{ pfsense_vlan_interface }} {{ metal_mac }}"
+    when: not online and reimage_needed
+
+  - name: Wait an extra minute to wait for nodes
+    ansible.builtin.pause:
+      minutes: 1
+    when: reimage_needed
+
+  - name: Wait for host to come up after PXE provisioning
+    delegate_to: localhost
+    become: false
+    wait_for:
+      host: "{{ ansible_host  }}"
+      port: 22
+      delay: 60
+      timeout: 900
+    when: reimage_needed
+
+  - name: Wait an extra minute for final reboot
+    ansible.builtin.pause:
+      minutes: 1
+    when: reimage_needed
+
+  - name: Wait for host to come up after final reboot
+    delegate_to: localhost
+    become: false
+    wait_for:
+      host: "{{ ansible_host  }}"
+      port: 22
+      delay: 60
+      timeout: 600
+    when: reimage_needed
+  - name: Create .ansible marker file
+    file:
+      path: /root/.ansible.imaged
+      state: touch
+    when: reimage_needed
+
+  - name: pxe_server stop server
+    delegate_to: "{{ pxe_server_node }}"
+    delegate_facts: true
+    run_once: true
+    block:
+      - name: pxe_server start server
+        include_role:
+          name: pxe-server
+        vars:
+          pxe_start_server: false

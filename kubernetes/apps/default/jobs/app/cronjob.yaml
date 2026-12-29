@@ -1,0 +1,140 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: &name truenas-home-replication
+spec:
+  schedule: 0 3 * * *
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 30
+      template:
+        metadata:
+          annotations:
+            reloader.stakater.com/auto: "true"
+            k8s.v1.cni.cncf.io/networks: kube-system/multus-vlan5-dhcp
+        spec:
+          initContainers:
+            - name: checkout-repo
+              image: alpine/git:latest
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                runAsNonRoot: false
+                runAsUser: 0
+                runAsGroup: 0
+                readOnlyRootFilesystem: true
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  echo "Starting git repo checkout..."
+                  echo "Preparing Git SSH key..."
+                  cp /run/secrets/git-ssh-key /tmp/git-ssh-key
+                  printf '\n' >> /tmp/git-ssh-key # add newline to fix invalid format error
+                  chmod 600 /tmp/git-ssh-key
+
+                  echo "Preparing Ansible SSH key..."
+                  mkdir -p /home/ansible/.ssh
+                  tr -d '\r' < /run/secrets/ansible-ssh-key > /home/ansible/.ssh/ansible_ed25519
+                  printf '\n' >> /home/ansible/.ssh/ansible_ed25519
+                  chown -R 1000:1000 /home/ansible
+                  chmod 700 /home/ansible/.ssh
+                  chmod 600 /home/ansible/.ssh/ansible_ed25519
+
+                  echo "Scanning GitLab host key..."
+                  ssh-keyscan -p 2915 -H gitlab.amlucid.com > /tmp/known_hosts
+
+                  echo "Configuring Git SSH command..."
+                  export GIT_SSH_COMMAND="ssh \
+                    -p 2915 \
+                    -i /tmp/git-ssh-key \
+                    -o IdentitiesOnly=yes \
+                    -o UserKnownHostsFile=/tmp/known_hosts"
+
+                  echo "Cloning repository..."
+                  git clone --depth=1 --branch master "$REPOSITORY_URL" /workspace
+                  echo "Git repository checkout complete."
+              env:
+                - name: REPOSITORY_URL
+                  value: git@gitlab.amlucid.com:taylor/homelab.git
+              volumeMounts:
+                - mountPath: /tmp
+                  name: tmp
+                - mountPath: /workspace
+                  name: workspace
+                - mountPath: /home/ansible
+                  name: home
+                - mountPath: /run/secrets/ansible-ssh-key
+                  name: ansible-key
+                  subPath: ansible_ed25519
+                  readOnly: true
+                - mountPath: /run/secrets/git-ssh-key
+                  name: git-ssh-key
+                  subPath: git-ssh-key
+                  readOnly: true
+          containers:
+            - name: main
+              image: serversideup/ansible:alpine
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                runAsUser: 1000
+                runAsGroup: 1000
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+              workingDir: /workspace/ansible
+              command: ["ansible-playbook"]
+              args:
+                - playbooks/zfs-replicate-backup-wol.yml
+              env:
+                - name: PUID
+                  value: "1000"
+                - name: PGID
+                  value: "1000"
+                - name: HOME
+                  value: /home/ansible
+                - name: ANSIBLE_HOME
+                  value: /home/ansible/.ansible
+                - name: ANSIBLE_LOCAL_TEMP
+                  value: /tmp/ansible
+                # - name: ANSIBLE_REMOTE_TEMP
+                #   value: /tmp/ansible
+                # - name: ANSIBLE_SSH_COMMON_ARGS
+                #   value: "-o UserKnownHostsFile=/tmp/known_hosts -o StrictHostKeyChecking=no"
+                - name: ANSIBLE_FORCE_COLOR
+                  value: "True"
+                - name: ANSIBLE_PFSENSE_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: ANSIBLE_PFSENSE_PASSWORD
+                      name: jobs-secret
+                - name: ANSIBLE_PRIVATE_KEY_FILE
+                  value: /home/ansible/.ssh/ansible_ed25519
+              volumeMounts:
+                - mountPath: /home/ansible
+                  name: home
+                - mountPath: /tmp
+                  name: tmp
+                - mountPath: /workspace
+                  name: workspace
+          restartPolicy: OnFailure
+          volumes:
+            - name: home
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+            - name: workspace
+              emptyDir: {}
+            - name: ansible-key
+              secret:
+                secretName: jobs-secret
+                items:
+                  - key: ANSIBLE_SSH_PRIVATE_KEY
+                    path: ansible_ed25519
+            - name: git-ssh-key
+              secret:
+                secretName: jobs-secret
+                items:
+                  - key: GITLAB_SSH_PRIVATE_KEY
+                    path: git-ssh-key

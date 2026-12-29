@@ -1,0 +1,200 @@
+---
+apiVersion: "k8s.cni.cncf.io/v1"
+kind: NetworkAttachmentDefinition
+metadata:
+  name: multus-vlan60-dhcp
+spec:
+  config: '{
+    "cniVersion": "0.3.1",
+    "type": "macvlan",
+    "master": "eth0.60",
+    "mode": "bridge",
+    "ipam": {
+      "type": "whereabouts",
+      "range": "10.0.60.0/24",
+      "range_start": "10.0.60.220",
+      "range_end": "10.0.60.240",
+      "gateway": "10.0.60.1",
+      "routes": [
+              {"dst": "0.0.0.0/5", "gw": "10.0.60.1"},
+              {"dst": "8.0.0.0/7", "gw": "10.0.60.1"},
+              {"dst": "11.0.0.0/8", "gw": "10.0.60.1"},
+              {"dst": "12.0.0.0/6", "gw": "10.0.60.1"},
+              {"dst": "16.0.0.0/4", "gw": "10.0.60.1"},
+              {"dst": "32.0.0.0/3", "gw": "10.0.60.1"},
+              {"dst": "64.0.0.0/2", "gw": "10.0.60.1"},
+              {"dst": "128.0.0.0/3", "gw": "10.0.60.1"},
+              {"dst": "160.0.0.0/5", "gw": "10.0.60.1"},
+              {"dst": "168.0.0.0/6", "gw": "10.0.60.1"},
+              {"dst": "172.0.0.0/12", "gw": "10.0.60.1"},
+              {"dst": "172.32.0.0/11", "gw": "10.0.60.1"},
+              {"dst": "172.64.0.0/10", "gw": "10.0.60.1"},
+              {"dst": "172.128.0.0/9", "gw": "10.0.60.1"},
+              {"dst": "173.0.0.0/8", "gw": "10.0.60.1"},
+              {"dst": "174.0.0.0/7", "gw": "10.0.60.1"},
+              {"dst": "176.0.0.0/4", "gw": "10.0.60.1"},
+              {"dst": "192.0.0.0/9", "gw": "10.0.60.1"},
+              {"dst": "192.128.0.0/11", "gw": "10.0.60.1"},
+              {"dst": "192.160.0.0/13", "gw": "10.0.60.1"},
+              {"dst": "192.169.0.0/16", "gw": "10.0.60.1"},
+              {"dst": "192.170.0.0/15", "gw": "10.0.60.1"},
+              {"dst": "192.172.0.0/14", "gw": "10.0.60.1"},
+              {"dst": "192.176.0.0/12", "gw": "10.0.60.1"},
+              {"dst": "192.192.0.0/10", "gw": "10.0.60.1"},
+              {"dst": "193.0.0.0/8", "gw": "10.0.60.1"},
+              {"dst": "194.0.0.0/7", "gw": "10.0.60.1"},
+              {"dst": "196.0.0.0/6", "gw": "10.0.60.1"},
+              {"dst": "200.0.0.0/5", "gw": "10.0.60.1"},
+              {"dst": "208.0.0.0/4", "gw": "10.0.60.1"},
+              {"dst": "224.0.0.0/3", "gw": "10.0.60.1"}
+            ]
+      }
+    }'
+---
+apiVersion: "k8s.cni.cncf.io/v1"
+kind: NetworkAttachmentDefinition
+metadata:
+  name: multus-vlan60-static
+spec:
+  config: '{
+    "cniVersion": "0.3.1",
+    "type": "macvlan",
+    "master": "eth0.60",
+    "mode": "bridge",
+    "ipam": {
+      "type": "static",
+      "routes": [
+              {"dst": "0.0.0.0/5", "gw": "10.0.60.1"},
+              {"dst": "8.0.0.0/7", "gw": "10.0.60.1"},
+              {"dst": "11.0.0.0/8", "gw": "10.0.60.1"},
+              {"dst": "12.0.0.0/6", "gw": "10.0.60.1"},
+              {"dst": "16.0.0.0/4", "gw": "10.0.60.1"},
+              {"dst": "32.0.0.0/3", "gw": "10.0.60.1"},
+              {"dst": "64.0.0.0/2", "gw": "10.0.60.1"},
+              {"dst": "128.0.0.0/3", "gw": "10.0.60.1"},
+              {"dst": "160.0.0.0/5", "gw": "10.0.60.1"},
+              {"dst": "168.0.0.0/6", "gw": "10.0.60.1"},
+              {"dst": "172.0.0.0/12", "gw": "10.0.60.1"},
+              {"dst": "172.32.0.0/11", "gw": "10.0.60.1"},
+              {"dst": "172.64.0.0/10", "gw": "10.0.60.1"},
+              {"dst": "172.128.0.0/9", "gw": "10.0.60.1"},
+              {"dst": "173.0.0.0/8", "gw": "10.0.60.1"},
+              {"dst": "174.0.0.0/7", "gw": "10.0.60.1"},
+              {"dst": "176.0.0.0/4", "gw": "10.0.60.1"},
+              {"dst": "192.0.0.0/9", "gw": "10.0.60.1"},
+              {"dst": "192.128.0.0/11", "gw": "10.0.60.1"},
+              {"dst": "192.160.0.0/13", "gw": "10.0.60.1"},
+              {"dst": "192.169.0.0/16", "gw": "10.0.60.1"},
+              {"dst": "192.170.0.0/15", "gw": "10.0.60.1"},
+              {"dst": "192.172.0.0/14", "gw": "10.0.60.1"},
+              {"dst": "192.176.0.0/12", "gw": "10.0.60.1"},
+              {"dst": "192.192.0.0/10", "gw": "10.0.60.1"},
+              {"dst": "193.0.0.0/8", "gw": "10.0.60.1"},
+              {"dst": "194.0.0.0/7", "gw": "10.0.60.1"},
+              {"dst": "196.0.0.0/6", "gw": "10.0.60.1"},
+              {"dst": "200.0.0.0/5", "gw": "10.0.60.1"},
+              {"dst": "208.0.0.0/4", "gw": "10.0.60.1"},
+              {"dst": "224.0.0.0/3", "gw": "10.0.60.1"}
+            ]
+      }
+    }'
+
+---
+apiVersion: "k8s.cni.cncf.io/v1"
+kind: NetworkAttachmentDefinition
+metadata:
+  name: multus-vlan5-dhcp
+spec:
+  config: |-
+    {
+      "cniVersion": "0.3.1",
+      "name": "infra",
+      "plugins": [
+        {
+          "type": "macvlan",
+          "master": "eth0.5",
+          "mode": "bridge",
+          "ipam": {
+            "type": "whereabouts",
+            "range": "10.0.0.0/24",
+            "range_start": "10.0.0.230",
+            "range_end": "10.0.0.250"
+          }
+        }
+      ]
+    }
+
+---
+apiVersion: "k8s.cni.cncf.io/v1"
+kind: NetworkAttachmentDefinition
+metadata:
+  name: multus-vlan20-iot-nointernet-dhcp
+spec:
+  config: |-
+    {
+      "cniVersion": "0.3.1",
+      "name": "IOT-NoInternet",
+      "plugins": [
+        {
+          "type": "macvlan",
+          "master": "eth0.20",
+          "mode": "bridge",
+          "ipam": {
+            "type": "whereabouts",
+            "range": "10.0.20.0/24",
+            "range_start": "10.0.20.230",
+            "range_end": "10.0.20.250"
+          }
+        }
+      ]
+    }
+
+---
+apiVersion: "k8s.cni.cncf.io/v1"
+kind: NetworkAttachmentDefinition
+metadata:
+  name: multus-vlan25-iot-internet-dhcp
+spec:
+  config: |-
+    {
+      "cniVersion": "0.3.1",
+      "name": "IOT-Internet",
+      "plugins": [
+        {
+          "type": "macvlan",
+          "master": "eth0.25",
+          "mode": "bridge",
+          "ipam": {
+            "type": "whereabouts",
+            "range": "10.0.25.0/24",
+            "range_start": "10.0.25.230",
+            "range_end": "10.0.25.250"
+          }
+        }
+      ]
+    }
+
+---
+apiVersion: "k8s.cni.cncf.io/v1"
+kind: NetworkAttachmentDefinition
+metadata:
+  name: multus-vlan40
+spec:
+  config: |-
+    {
+      "cniVersion": "0.3.1",
+      "name": "camera",
+      "plugins": [
+        {
+          "type": "macvlan",
+          "master": "eth0.40",
+          "mode": "bridge",
+          "ipam": {
+            "type": "whereabouts",
+            "range": "10.0.40.0/24",
+            "range_start": "10.0.40.230",
+            "range_end": "10.0.40.250"
+          }
+        }
+      ]
+    }

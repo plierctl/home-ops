@@ -1,0 +1,5 @@
+---
+# Schedule is evaluated in the container TZ
+server:
+  schedule:
+    cron: "0 0 * * *"

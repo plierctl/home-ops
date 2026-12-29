@@ -1,0 +1,23 @@
+pxe_start_server: true
+
+pxe_server_ip: "{{ansible_default_ipv4.address}}"
+pxe_ip_parts: "{{ pxe_server_ip.split('.') }}"
+pxe_gateway: "{{ pxe_ip_parts[0] }}.{{ pxe_ip_parts[1] }}.{{ pxe_ip_parts[2] }}.1"
+pxe_broadcast: "{{ pxe_ip_parts[0] }}.{{ pxe_ip_parts[1] }}.{{ pxe_ip_parts[2] }}.255"
+pxe_network: "{{ pxe_ip_parts[0] }}.{{ pxe_ip_parts[1] }}.{{ pxe_ip_parts[2] }}.0"
+pxe_netmask: 255.255.255.0
+
+
+host_ip_parts: "{{ ansible_host.split('.') }}"
+host_gateway: "{{ host_ip_parts[0] }}.{{ host_ip_parts[1] }}.{{ host_ip_parts[2] }}.1"
+
+
+iso_url: "https://releases.ubuntu.com/questing/ubuntu-25.10-live-server-amd64.iso"
+iso_256checksum: "sha256:dc54870e5261c0abad19f74b8146659d10e625971792bd42d7ecde820b60a1d0"
+
+http_content_dir: "/home/ansible/pxe-files"
+timezone: America/Chicago
+dhcp_proxy: true
+dns_server: 10.0.80.1
+
+target_group: testing

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: ${APP}-pv
+spec:
+  capacity:
+    storage: ${LONGHORN_VOL_SIZE:=1Gi}
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ${LONGHORN_STORAGECLASS:=longhorn-storageclass}
+  csi:
+    driver: driver.longhorn.io
+    fsType: ext4
+    volumeHandle: ${APP}-vol

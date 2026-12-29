@@ -1,0 +1,207 @@
+database:
+  path: /config/frigate.db
+tls:
+  enabled: false
+ui:
+  # Optional: Set a timezone to use in the UI (default: use browser local time)
+  timezone: America/Chicago
+mqtt:
+  enabled: true
+  host: 10.0.0.12
+  port: 1883
+  user: mqtt-frigate
+  password: '{FRIGATE_MQTT_PASSWORD}'
+
+ffmpeg:
+  hwaccel_args: preset-vaapi
+  input_args: preset-rtsp-restream
+  output_args:
+    record: preset-record-generic-audio-copy
+
+    #- preset-vaapi
+    #- preset-intel-qsv-h264
+  # output_args:
+  #   rtmp:
+  #     - preset-record-generic-audio-aac
+  #   record:
+  #     - preset-record-generic-audio-aac
+
+detectors:
+  coral:
+    type: edgetpu
+    device: pci
+  #only have single tpu
+  # coral1:
+  #   type: edgetpu
+  #   device: pci:0
+  # coral2:
+  #   type: edgetpu
+  #   device: pci:1
+
+# Optional: in-feed timestamp style configuration
+# NOTE: Can be overridden at the camera level
+timestamp_style:
+  # Optional: Position of the timestamp (default: shown below)
+  #           "tl" (top left), "tr" (top right), "bl" (bottom left), "br" (bottom right)
+  position: tl
+  # Optional: Format specifier conform to the Python package "datetime" (default: shown below)
+  #           Additional Examples:
+  #             german: "%d.%m.%Y %H:%M:%S"
+  format: '%m/%d/%Y %H:%M:%S'
+  # Optional: Color of font
+  color:
+    # All Required when color is specified (default: shown below)
+    red: 255
+    green: 255
+    blue: 255
+  # Optional: Line thickness of font (default: shown below)
+  thickness: 1
+  # Optional: Effect of lettering (default: shown below)
+  #           None (No effect),
+  #           "solid" (solid background in inverse color of font)
+  #           "shadow" (shadow for font)
+
+go2rtc:
+  streams:
+    front-doorbell-4k:
+      # - http://{FRIGATE_DOORBELL_IP}/flv?port=1935&app=bcs&stream=channel0_main.bcs&user={FRIGATE_RTSP_USER}&password={FRIGATE_RTSP_PASSWORD}
+      - rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@{FRIGATE_DOORBELL_IP}:554/h264Preview_01_main
+      - ffmpeg:front-doorbell-4k
+    front-doorbell-detect:
+      # - http://{FRIGATE_DOORBELL_IP}/flv?port=1935&app=bcs&stream=channel0_sub.bcs&user={FRIGATE_RTSP_USER}&password={FRIGATE_RTSP_PASSWORD}
+      - rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@{FRIGATE_DOORBELL_IP}:554/h264Preview_01_sub
+      - ffmpeg:front-doorbell-detect
+  ffmpeg:
+    volume: -af "volume=30dB"
+
+cameras:
+  front-doorbell:  # <------ Name the camera
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/front-doorbell-4k
+          input_args: preset-rtsp-restream
+          roles:
+            - record
+        - path: rtsp://127.0.0.1:8554/front-doorbell-detect
+          input_args: preset-rtsp-restream
+          roles:
+            - detect
+          # - rtmp
+    live:
+      streams:
+        front-doorbell-4k: front-doorbell-4k
+    detect:
+      enabled: true # <---- disable detection until you have a working camera feed
+      width: 640 # <---- update for your camera's resolution
+      height: 480 # <---- update for your camera's resolution
+    zones:
+      front_yard:
+        coordinates:
+          640,480,640,430,640,317,640,325,640,267,178,254,121,228,67,231,0,243,0,327,0,480
+        objects:
+          - person
+          - bicycle
+          - motorcycle
+          - cat
+          - bus
+          - dog
+        filters:
+          person:
+            min_area: 5000
+            max_area: 100000
+            threshold: 0.7
+      front_street:
+        coordinates: 352,273,184,280,113,211,355,195,640,214,640,292
+        objects:
+          - car
+          - bus
+          - person
+          - bicycle
+          - motorcycle
+    motion:
+      threshold: 30
+      contour_area: 10
+      improve_contrast: 'true'
+    objects:
+      filters:
+        car:
+          mask:
+            mask1:
+              enabled: true
+              friendly_name: Car
+              coordinates: 0.875,0.492,0.968,0.515,0.958,0.472,0.874,0.463
+        bus:
+          mask:
+            mask1:
+              enabled: true
+              friendly_name: Bus
+              coordinates: 0.144,0.662,0.326,0.579,0.185,0.567,0.058,0.62
+    review:
+      alerts:
+        required_zones: front_yard
+motion:
+  mask:
+    mask1:
+      enabled: true
+      friendly_name: Motion Mask
+      coordinates: 415,0,411,29,225,34,219,0
+
+snapshots:
+  enabled: true
+  required_zones:
+    - front_yard
+    - front_street
+record:
+  enabled: True
+  continuous:
+    days: 3
+  motion:
+    days: 7
+  alerts:
+    retain:
+      days: 30
+      mode: all
+  detections:
+    retain:
+      days: 30
+      mode: all
+review:
+  alerts:
+    labels:
+      - person
+      - bus
+      - bicycle
+      - car
+      - cat
+      - dog
+      - motorcycle
+  detections:
+    labels:
+      - person
+      - bus
+      - bicycle
+      - car
+      - cat
+      - dog
+      - motorcycle
+
+detect:
+  stationary:
+    interval: 50
+    threshold: 50
+
+  enabled: true
+objects:
+  track:
+    - person
+    - bus
+    - bicycle
+    - cat
+    - dog
+    - car
+    - motorcycle
+  # filters:
+  #   bus:
+  #     mask:
+  #       - 118,324,66,294,172,264,231,271
+version: 0.16-0

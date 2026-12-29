@@ -1,0 +1,2 @@
+redeploy_metal: false
+pxe_server_node: vl-runner0.lab.amlucid.com

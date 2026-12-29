@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: navidrome-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: navidrome
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: github.com
+        - matchName: api.deezer.com
+        - matchName: api.listenbrainz.org
+        - matchName: coverartarchive.org
+        - matchName: listenbrainz.org
+        - matchName: release-assets.githubusercontent.com
+        - matchName: secure.gravatar.com
+        - matchName: ws.audioscrobbler.com
+        - matchName: objects.githubusercontent.com
+        - matchName: github-releases.githubusercontent.com
+        - matchName: lastfm.freetls.fastly.net
+        - matchPattern: "*.dzcdn.net"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

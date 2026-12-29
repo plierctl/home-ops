@@ -1,0 +1,57 @@
+- name: Wait for system to become reachable
+  ansible.builtin.wait_for_connection:
+
+- name: Check if host uses cloud-init (presence of cloud dir)
+  ansible.builtin.stat:
+    path: /var/lib/cloud
+  register: cloud_dir
+
+- name: Check /var/lib/cloud/instance/boot-finished to seeif cloud-init has already finished
+  ansible.builtin.stat:
+    path: /var/lib/cloud/instance/boot-finished
+  register: boot_finished
+  when: cloud_dir.stat.exists
+
+- name: Get cloud-init status
+  ansible.builtin.command:
+    cmd: cloud-init status
+  register: cloud_init_status
+  changed_when: false  # Don't mark as changed since we just want to check the status
+  failed_when: false
+  when: cloud_dir.stat.exists
+
+- name: Debug cloud-init status
+  debug:
+    msg: "Cloud-init status is: {{ cloud_init_status.stdout }}"
+  when: cloud_dir.stat.exists
+
+- name: Wait for cloud-init to finish and reboot
+  ansible.builtin.wait_for:
+    port: 1
+    state: present
+    timeout: 600  # Wait up to 10 minutes for the system to go down (reboot)
+    delay: 5       # Check every 5 seconds
+  when:
+    - cloud_dir.stat.exists
+    - not boot_finished.stat.exists
+  ignore_unreachable: true
+  ignore_errors: true
+  # when: "'running' in cloud_init_status.stdout"
+
+- name: Wait for a short period after potential reboot
+  ansible.builtin.pause:
+    seconds: 15
+
+- name: Wait for system to become reachable
+  ansible.builtin.wait_for_connection:
+
+- name: Check to make sure clout-init is done
+  ansible.builtin.wait_for:
+    path: /var/lib/cloud/instance/boot-finished
+    state: present
+    timeout: 300
+  when:
+    - cloud_dir.stat.exists
+    - not boot_finished.stat.exists
+  # ignore_errors: true # Connection may be reset due to reboot
+  # ignore_unreachable: true

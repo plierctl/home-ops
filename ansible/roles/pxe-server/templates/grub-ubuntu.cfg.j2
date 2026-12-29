@@ -1,0 +1,8 @@
+set timeout=1
+
+menuentry '{{ iso_url | basename | splitext | first }} (PXE)' {
+    linux vmlinuz \
+        ip=dhcp \
+        autoinstall ds='nocloud=net;s=http://{{ pxe_server_ip }}/init-config/'
+    initrd initrd.img
+}

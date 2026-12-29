@@ -1,0 +1,47 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app pfsense-dns
+spec:
+  chart:
+    spec:
+      chart: external-dns
+      version: 1.24.0
+      sourceRef:
+        kind: HelmRepository
+        name: external-dns
+        namespace: network
+  interval: 1h
+  values:
+    fullnameOverride: *app
+    provider:
+      name: rfc2136
+    env:
+      - name: EXTERNAL_DNS_RFC2136_TSIG_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: &secret pfsense-dns-secret
+            key: PFSENSE_DNS_TSIG_SECRET
+    extraArgs:
+      - --rfc2136-host=10.0.80.1
+      - --rfc2136-port=5354
+      - --rfc2136-zone=amlucid.com
+      # - --rfc2136-insecure=
+      - --rfc2136-tsig-secret-alg=hmac-sha512
+      - --rfc2136-tsig-keyname=external-dns-pfsense-amlucid-com
+      - --rfc2136-tsig-axfr
+    triggerLoopOnEvent: true
+    policy: sync
+    sources:
+      - gateway-httproute
+      - service
+    txtOwnerId: main
+    txtPrefix: k8s.main.
+    domainFilters:
+      - amlucid.com
+    serviceMonitor:
+      enabled: true
+    podAnnotations:
+      secret.reloader.stakater.com/reload: *secret

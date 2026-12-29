@@ -1,0 +1,65 @@
+ansible_user_pass: "{{ lookup('env', 'ANSIBLE_USER_PASSWORD') | password_hash('sha512')}}"
+taylor_user_pass: "{{ lookup('env', 'TAYLOR_SERVER_PASSWORD') | password_hash('sha512')}}"
+
+deb_init_packages:
+  - zsh
+  - kitty
+  - htop
+  - gnupg
+rhel_init_packages:
+  - zsh
+  - kitty
+  - htop
+
+users_to_create:
+  - username: "taylor"
+    password: "{{ taylor_user_pass }}"
+    ssh_pub_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG+im/uPW9q+hWCLACqGIhUHbnykLuaoTF0VEWSk7gGa" #server no pass
+    shell: "/bin/bash" #todo change to zsh
+    groups: "users,sudo"
+  - username: "ansible"
+    password: "{{ ansible_user_pass }}"
+    ssh_pub_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII9jdZmLejH6F7d8HdDmiP6Bf4UFCF8r5e2Bny9nIe/a" # Replace with ansible's public key
+    shell: "/bin/bash"
+    groups: "sudo"
+    #add optional UID/GID
+
+#geerlingguy.docker
+docker_users:
+  - taylor
+
+#geerlingguy.ntp
+ntp_timezone: "America/Chicago"
+ntp_manage_config: True
+ntp_servers:
+  - "{{ ansible_default_ipv4.gateway }}" #- 10.0.0.1
+
+#geerlingguy.security
+security_ssh_port: 22
+security_ssh_password_authentication: "no"
+security_ssh_permit_root_login: "no"
+security_ssh_usedns: "no"
+security_ssh_permit_empty_password: "no"
+security_ssh_challenge_response_auth: "no"
+security_ssh_gss_api_authentication: "no"
+security_ssh_x11_forwarding: "no"
+security_sshd_state: started
+security_ssh_restart_handler_state: restarted
+security_ssh_allowed_users: []
+security_ssh_allowed_groups: []
+
+security_sudoers_passwordless:
+  - taylor
+  - ansible
+security_sudoers_passworded: []
+
+security_autoupdate_enabled: false
+
+# Autoupdate mail settings used on Debian/Ubuntu only.
+security_autoupdate_reboot: "false"
+
+security_fail2ban_enabled: false
+
+#geerlingguy.node_exporter
+node_exporter_arch: 'amd64'
+node_exporter_host: 'localhost'

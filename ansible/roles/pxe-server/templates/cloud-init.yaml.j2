@@ -1,0 +1,22 @@
+#cloud-config
+hostname: {{ item.split('.')[0] }}
+preserve_hostname: false
+prefer_fqdn_over_hostname: false
+manage_etc_hosts: localhost
+
+users:
+  - name: ansible
+    groups: users,sudo
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII9jdZmLejH6F7d8HdDmiP6Bf4UFCF8r5e2Bny9nIe/a #ansible
+
+package_update: true
+package_upgrade: true
+
+power_state:
+ mode: reboot
+ message: Cloud-config completed-Rebooting
+ timeout: 30
+ condition: True

@@ -1,0 +1,65 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+vars:
+  ANSIBLE_REQUIREMENTS: "{{.ROOT_DIR}}/ansible/requirements.yml"
+  ANSIBLE_COLLECTIONS_PATH: "{{.ROOT_DIR}}/ansible/.galaxy"
+  ANSIBLE_ROLES_PATH: "{{.ROOT_DIR}}/ansible/.galaxy/roles"
+env:
+  ANSIBLE_VARS_ENABLED: "host_group_vars"
+
+tasks:
+  ansible-bootstrap:
+    desc: Full cluster bootstrap (deps → provision → config → DNS → k3s)
+    dir: "{{.ROOT_DIR}}/ansible"
+    deps:
+      - deps
+      - provision-metal
+      - initial-config
+      - clean-pfentries
+      - create-pfentries
+      - install-k3s
+    preconditions:
+      - which ansible-playbook ansible-galaxy
+
+  deps:
+    desc: Run an Ansible playbook for configuring a cluster
+    dir: "{{.ROOT_DIR}}/ansible"
+    cmds:
+      - ansible-galaxy role install -r {{ .ANSIBLE_REQUIREMENTS }} --roles-path {{ .ANSIBLE_ROLES_PATH }} --force
+      - ansible-galaxy role install -r {{ .ANSIBLE_REQUIREMENTS }} --roles-path {{ .ANSIBLE_COLLECTIONS_PATH }} --force
+    preconditions:
+      - which ansible-galaxy
+    sources:
+      - "{{.ROOT_DIR}}/ansible/requirements.yml"
+
+  provision-metal:
+    desc: Provision bare metal servers
+    dir: "{{.ROOT_DIR}}/ansible"
+    cmds:
+      - ansible-playbook playbooks/provision_metal.yml
+
+  initial-config:
+    desc: Run initial Ansible configuration
+    dir: "{{.ROOT_DIR}}/ansible"
+    cmds:
+      - ansible-playbook playbooks/initial-config.yml
+
+  clean-pfentries:
+    desc: Clean pfDNS reservations
+    dir: "{{.ROOT_DIR}}/ansible"
+    cmds:
+      - ansible-playbook playbooks/pfdns-clean-reservations.yml
+
+  create-pfentries:
+    desc: Create pfDNS reservations
+    dir: "{{.ROOT_DIR}}/ansible"
+    cmds:
+      - ansible-playbook playbooks/pfdns-create-reservations.yml
+
+  install-k3s:
+    desc: install k3s
+    dir: "{{.ROOT_DIR}}/ansible"
+    cmds:
+      - ansible-playbook playbooks/install-k3s.yml
