@@ -19,7 +19,7 @@ env:
 includes:
   ansible: .taskfiles/ansible
   bootstrap: .taskfiles/bootstrap
-  gitlab: .taskfiles/gitlab
+  github: .taskfiles/github
   kubernetes: .taskfiles/kubernetes
   volsync: .taskfiles/volsync
 tasks:

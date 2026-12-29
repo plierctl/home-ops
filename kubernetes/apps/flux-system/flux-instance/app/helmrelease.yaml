@@ -23,10 +23,9 @@ spec:
         - notification-controller
       sync:
         kind: GitRepository
-        url: https://gitlab.amlucid.com/taylor/homelab.git
-        ref: refs/heads/master
+        url: https://github.com/plierctl/home-ops.git
+        ref: refs/heads/main
         path: kubernetes/flux/cluster
-        pullSecret: gitlab-amlucid-repo-secret
         interval: 1h
       kustomize:
         patches:

@@ -29,11 +29,6 @@ spec:
               args:
                 - |
                   echo "Starting git repo checkout..."
-                  echo "Preparing Git SSH key..."
-                  cp /run/secrets/git-ssh-key /tmp/git-ssh-key
-                  printf '\n' >> /tmp/git-ssh-key # add newline to fix invalid format error
-                  chmod 600 /tmp/git-ssh-key
-
                   echo "Preparing Ansible SSH key..."
                   mkdir -p /home/ansible/.ssh
                   tr -d '\r' < /run/secrets/ansible-ssh-key > /home/ansible/.ssh/ansible_ed25519
@@ -42,22 +37,12 @@ spec:
                   chmod 700 /home/ansible/.ssh
                   chmod 600 /home/ansible/.ssh/ansible_ed25519
 
-                  echo "Scanning GitLab host key..."
-                  ssh-keyscan -p 2915 -H gitlab.amlucid.com > /tmp/known_hosts
-
-                  echo "Configuring Git SSH command..."
-                  export GIT_SSH_COMMAND="ssh \
-                    -p 2915 \
-                    -i /tmp/git-ssh-key \
-                    -o IdentitiesOnly=yes \
-                    -o UserKnownHostsFile=/tmp/known_hosts"
-
                   echo "Cloning repository..."
-                  git clone --depth=1 --branch master "$REPOSITORY_URL" /workspace
+                  git clone --depth=1 --branch main "$REPOSITORY_URL" /workspace
                   echo "Git repository checkout complete."
               env:
                 - name: REPOSITORY_URL
-                  value: git@gitlab.amlucid.com:taylor/homelab.git
+                  value: https://github.com/plierctl/home-ops.git
               volumeMounts:
                 - mountPath: /tmp
                   name: tmp
@@ -68,10 +53,6 @@ spec:
                 - mountPath: /run/secrets/ansible-ssh-key
                   name: ansible-key
                   subPath: ansible_ed25519
-                  readOnly: true
-                - mountPath: /run/secrets/git-ssh-key
-                  name: git-ssh-key
-                  subPath: git-ssh-key
                   readOnly: true
           containers:
             - name: main
@@ -132,9 +113,3 @@ spec:
                 items:
                   - key: ANSIBLE_SSH_PRIVATE_KEY
                     path: ansible_ed25519
-            - name: git-ssh-key
-              secret:
-                secretName: jobs-secret
-                items:
-                  - key: GITLAB_SSH_PRIVATE_KEY
-                    path: git-ssh-key

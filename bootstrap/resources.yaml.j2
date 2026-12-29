@@ -25,30 +25,3 @@ metadata:
   namespace: network
 stringData:
   CLOUDFLARE_TUNNEL_ID:  {{ ENV.CLOUDFLARE_TUNNEL_ID }}
-
----
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: gitlab-amlucid-repo
-  namespace: flux-system
-spec:
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: infisical
-  target:
-    name: gitlab-amlucid-repo-secret
-    template:
-      data:
-        url: https://gitlab.amlucid.com/taylor/homelab.git
-        {% raw %}
-        username: "{{ .username }}"
-        password: "{{ .password }}"
-        {% endraw %}
-  data:
-    - secretKey: username
-      remoteRef:
-        key: /kube/argocd/gitlab-amlucid-username
-    - secretKey: password
-      remoteRef:
-        key: /kube/argocd/gitlab-amlucid-password
