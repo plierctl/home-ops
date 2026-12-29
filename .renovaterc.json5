@@ -1,0 +1,110 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "github>home-operations/renovate-presets#12.0.0",
+    "github>home-operations/renovate-presets//apps/grafanaDashboards.json5#12.0.0",
+    ":semanticCommits",
+    ":timezone(America/Chicago)",
+  ],
+  rebaseWhen: "conflicted",
+  // Renovate waits for CI itself, so no branch ruleset is needed for safe auto-merges
+  platformAutomerge: false,
+  customManagers: [
+    {
+      description: "Process trailing `# renovate: <datasource>=<depName>` comments",
+      customType: "regex",
+      managerFilePatterns: ["/\\.ya?ml$/"],
+      matchStrings: [
+        "(?<currentValue>[\\w+\\.\\-]*)['\",;]*\\s*#\\s?renovate: (?<datasource>\\S+)=(?<depName>\\S+)\\s?(registry=(?<registryUrl>\\S+))?\\s?(versioning=(?<versioning>\\S+))?",
+      ],
+    },
+    {
+      description: "Process the system-upgrade-controller CRD URL",
+      customType: "regex",
+      managerFilePatterns: [
+        "kubernetes/apps/cattle-system/system-upgrade-controller/app/kustomization.yaml",
+      ],
+      matchStrings: [
+        "https://github\\.com/rancher/system-upgrade-controller/releases/download/(?<currentValue>[^\\s/]+)/crd\\.yaml",
+      ],
+      depNameTemplate: "rancher/system-upgrade-controller",
+      datasourceTemplate: "github-releases",
+      versioningTemplate: "semver",
+    },
+  ],
+  packageRules: [
+    // Version constraints
+    {
+      description: "Keep postgres-init on PostgreSQL 18",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/home-operations/postgres-init"],
+      allowedVersions: "/^18$/",
+    },
+    // Auto-merge rules: ignoreTests false means CI has to pass first
+    {
+      description: "Auto-merge trusted container digests",
+      matchDatasources: ["docker"],
+      matchUpdateTypes: ["digest"],
+      matchPackageNames: ["/home-operations/"],
+      automerge: true,
+      automergeType: "pr",
+      ignoreTests: false,
+    },
+    {
+      description: "Auto-merge kube-prometheus-stack",
+      matchDatasources: ["docker"],
+      matchUpdateTypes: ["minor", "patch"],
+      matchPackageNames: ["/kube-prometheus-stack/"],
+      automerge: true,
+      automergeType: "pr",
+      ignoreTests: false,
+    },
+    {
+      description: "Auto-merge trusted GitHub releases",
+      matchDatasources: ["github-releases"],
+      matchUpdateTypes: ["minor", "patch"],
+      matchPackageNames: ["/external-dns/", "/gateway-api/", "/prometheus-operator/"],
+      automerge: true,
+      automergeType: "pr",
+      ignoreTests: false,
+    },
+    {
+      description: "Auto-merge Grafana dashboards",
+      matchDatasources: ["custom.grafana-dashboards"],
+      matchUpdateTypes: ["major"],
+      automerge: true,
+      automergeType: "pr",
+      ignoreTests: false,
+    },
+    // Grouping rules
+    {
+      description: "Flux Operator group",
+      groupName: "flux-operator",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["/flux-operator/", "/flux-instance/"],
+    },
+    {
+      description: "Intel Device Plugins group",
+      groupName: "Intel Device Plugins",
+      matchPackageNames: ["/intel-device-plugins/"],
+    },
+    {
+      description: "kube-prometheus-stack group",
+      groupName: "kube-prometheus-stack",
+      matchPackageNames: ["/kube-prometheus-stack/"],
+    },
+    {
+      description: "Mise tools group",
+      groupName: "mise tools",
+      matchManagers: ["mise"],
+    },
+    // Labels
+    { matchUpdateTypes: ["major"], addLabels: ["type/major"] },
+    { matchUpdateTypes: ["minor"], addLabels: ["type/minor"] },
+    { matchUpdateTypes: ["patch"], addLabels: ["type/patch"] },
+    { matchUpdateTypes: ["digest"], addLabels: ["type/digest"] },
+    { matchDatasources: ["docker"], addLabels: ["renovate/container"] },
+    { matchDatasources: ["helm"], addLabels: ["renovate/helm"] },
+    { matchDatasources: ["custom.grafana-dashboards"], addLabels: ["renovate/grafana-dashboard"] },
+  ],
+}

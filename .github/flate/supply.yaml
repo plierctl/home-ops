@@ -1,0 +1,9 @@
+---
+# Dummy inputs for flate in CI. The real secret is created by bootstrap/resources.yaml.j2.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloudflare-tunnel-id-secret
+  namespace: network
+stringData:
+  CLOUDFLARE_TUNNEL_ID: 00000000-0000-0000-0000-000000000000

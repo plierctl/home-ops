@@ -17,7 +17,6 @@ resources:
   - ./it-tools/ks.yaml
   - ./jobs/ks.yaml
   - ./lubelogger/ks.yaml
-  - ./renovate/ks.yaml
   - ./rxresume/ks.yaml
   - ./spoolman/ks.yaml
   - ./vaultwarden/ks.yaml
