@@ -84,6 +84,11 @@ spec:
       machine-learning:
         annotations:
           reloader.stakater.com/auto: "true"
+        pod: # no iGPU, so opt out of the igpu-spread component
+          labels:
+            igpu-workload: "false"
+          affinity:
+            podAntiAffinity: {}
         containers:
           app:
             image:

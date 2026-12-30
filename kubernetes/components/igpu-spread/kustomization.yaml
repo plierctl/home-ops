@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+# Labels iGPU workloads and makes them prefer nodes without another one.
+# Uses anti-affinity rather than topologySpreadConstraints because those only
+# count pods in the same namespace.
+#
+# Requires an app-template HelmRelease with spec.values.defaultPodOptions set.
+# If a controller sets its own pod.affinity, also set
+# defaultPodOptionsStrategy: merge, or it replaces the rule below.
+patches:
+  - target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+    patch: |-
+      - op: add
+        path: /spec/values/defaultPodOptions/labels
+        value:
+          igpu-workload: "true"
+      - op: add
+        path: /spec/values/defaultPodOptions/affinity
+        value:
+          podAntiAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  labelSelector:
+                    matchLabels:
+                      igpu-workload: "true"
+                  namespaceSelector: {}
+                  topologyKey: kubernetes.io/hostname

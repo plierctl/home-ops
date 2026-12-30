@@ -8,6 +8,7 @@ metadata:
 spec:
   interval: 1h
   components:
+    - ../../../../components/igpu-spread
     - ../../../../components/nfs-scaler
     - ../../../../components/volsync
   path: ./kubernetes/apps/media/plex/app
