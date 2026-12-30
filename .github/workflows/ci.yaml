@@ -34,4 +34,4 @@ jobs:
 
       # --base= renders the whole cluster instead of only what changed
       - name: Render and validate Flux manifests
-        run: flate test --base= --path ./kubernetes/flux/cluster --supply .github/flate/supply.yaml
+        run: flate test --base= --path ./kubernetes/flux/cluster
