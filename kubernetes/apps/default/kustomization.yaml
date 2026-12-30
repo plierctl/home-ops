@@ -10,7 +10,6 @@ resources:
   - ./atuin/ks.yaml
   - ./bambuddy/ks.yaml
   - ./changedetection/ks.yaml
-  - ./endurain/ks.yaml
   - ./frigate/ks.yaml
   - ./homepage/ks.yaml
   - ./immich/ks.yaml
