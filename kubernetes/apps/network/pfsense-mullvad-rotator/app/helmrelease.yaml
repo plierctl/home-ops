@@ -36,7 +36,7 @@ spec:
           app:
             image:
               repository: tcrinky/pfsense-mullvad-rotator
-              tag: 1.1.0
+              tag: 1.3.0
             args:
               - --url
               - https://pfsense.lab.amlucid.com
