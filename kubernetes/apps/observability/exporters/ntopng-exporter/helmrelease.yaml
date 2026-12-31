@@ -28,7 +28,7 @@ spec:
           app:
             image:
               repository: aauren/ntopng-exporter
-              tag: v1.8.0
+              tag: v1.9.0
             resources:
               requests:
                 cpu: 10m
