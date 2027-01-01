@@ -6,6 +6,7 @@ metadata:
   name: daily
 spec:
   enabled: true
+  activeDeadlineSeconds: 39600 # 11h, fits between the 12-hourly runs
   trigger:
     schedule: 30 3,15 * * *
   moverVolumes:
