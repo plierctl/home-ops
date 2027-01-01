@@ -35,9 +35,12 @@
   packageRules: [
     // Version constraints
     {
-      description: "Keep postgres-init on PostgreSQL 18",
+      description: "Keep PostgreSQL client images on PostgreSQL 18",
       matchDatasources: ["docker"],
-      matchPackageNames: ["ghcr.io/home-operations/postgres-init"],
+      matchPackageNames: [
+        "docker.io/prodrigestivill/postgres-backup-local",
+        "ghcr.io/home-operations/postgres-init",
+      ],
       allowedVersions: "/^18$/",
     },
     // Auto-merge rules: ignoreTests false means CI has to pass first
