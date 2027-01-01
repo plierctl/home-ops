@@ -24,6 +24,7 @@ spec:
         storageClassName: longhorn
         size: 10Gi
       retentionPeriod: 14d
+      retentionDiskSpaceUsage: 8GiB
       route:
         enabled: true
         annotations:
