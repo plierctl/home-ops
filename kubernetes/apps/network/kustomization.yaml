@@ -9,6 +9,5 @@ components:
 resources:
   - ./cloudflare-tunnel/ks.yaml
   - ./envoy-gateway/ks.yaml
-  - ./external-dns/helmrepository.yaml #move
+  - ./external-dns/helmrepository.yaml
   - ./external-dns/ks.yaml
-  # - ./pfsense-mullvad-rotator/ks.yaml
