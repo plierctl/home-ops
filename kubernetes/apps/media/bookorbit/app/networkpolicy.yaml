@@ -18,10 +18,6 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
-          #Required for toFQDN block to function. L7 DNS proxy is used to resolve the FQDNs in the toFQDN block below.
-          rules:
-            dns:
-              - matchPattern: "*"
           # Allow BookOrbit to resolve external service names.
     - toEndpoints:
         - matchLabels:
@@ -32,34 +28,12 @@ spec:
             k8s:io.kubernetes.pod.namespace: database
             "k8s:cnpg.io/cluster": postgres18
       # Allow access only to BookOrbit's PostgreSQL cluster.
-    - toFQDNs:
-          - matchName: github.com
-          - matchName: api.github.com
-          - matchName: api.audnex.us
-          - matchName: api.hardcover.app
-          - matchName: assets.hardcover.app
-          - matchName: books.google.com
-          - matchName: duckduckgo.com
-          - matchName: itunes.apple.com
-          - matchName: lubimyczytac.pl
-          - matchName: openlibrary.org
-          - matchName: storeapi.kobo.com
-          - matchName: www.amazon.com
-          - matchName: www.audiobooks.com
-          - matchName: www.goodreads.com
-          - matchName: www.googleapis.com
-          - matchPattern: "*.gr-assets.com"
-          - matchPattern: "*.media-amazon.com"
-          - matchPattern: "*.m.bing.net"
-          - matchPattern: "*.mzstatic.com"
-          - matchPattern: "*.ssl-images-amazon.com"
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toFQDNs:
-        - matchName: smtp.gmail.com
-      toPorts:
-        - ports:
-            - port: "587"
-              protocol: TCP
+    - toCIDRSet:
+        # Allow any internet destination, but not private/LAN ranges.
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
