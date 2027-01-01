@@ -46,9 +46,9 @@ all:
           metal_disk: nvme0n1
           metal_os: debian
           longhorn_disk: nvme0n1
-        k8s-bm-m2.lab.amlucid.com:
+        k8s2.lab.amlucid.com:
           ansible_host: 10.0.80.102
-          metal_mac: '14:b3:1f:22:0d:5f'
+          metal_mac: '00:be:43:ee:5d:06'
           metal_disk: nvme0n1
           metal_os: debian
           longhorn_disk: nvme0n1
@@ -58,21 +58,15 @@ all:
           metal_disk: nvme0n1
           metal_os: debian
           longhorn_disk: nvme0n1
-        k8s-bm-w1.lab.amlucid.com:
-          ansible_host: 10.0.80.201
-          metal_mac: '14:b3:1f:26:ef:3a'
-          metal_disk: nvme0n1
-          metal_os: debian
-          longhorn_disk: nvme0n1
     k8s_masters:
       hosts:
         k8s0.lab.amlucid.com: {}
         k8s1.lab.amlucid.com: {}
-        k8s-bm-m2.lab.amlucid.com: {}
+        k8s2.lab.amlucid.com: {}
+        # k8s-bm-m2.lab.amlucid.com: {}
     k8s_workers:
       hosts:
         k8s-bm-w0.lab.amlucid.com: {}
-        k8s-bm-w1.lab.amlucid.com: {}
     coral:
       hosts:
         k8s-bm-w0.lab.amlucid.com: {}

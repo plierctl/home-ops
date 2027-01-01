@@ -24,4 +24,4 @@ k3s_server:
   tls-san:
   - "k8s.lab.amlucid.com"
   - "10.0.80.99"
-  write-kubeconfig-mode: "0644" # quote
+  write-kubeconfig-mode: "0600" # quote

@@ -74,7 +74,7 @@
           name: dell-cctk
         vars:
           cctk_options:
-            - "--ForcePxeOnNextBoot=Enabled"
+            - "--ForcePxeNextBoot=Enabled"
     when: online and reimage_needed
 
   - name: Reboot without waiting
